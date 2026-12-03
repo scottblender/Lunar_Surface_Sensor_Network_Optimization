@@ -170,16 +170,20 @@ uses the revised affected candidates and the untouched original candidates.
 
 The revised manifest and copy-on-write affected chunks are saved in
 `results/paper_domains_parallel_v1/clps_revised`. All other chunks remain
-referenced from the original master. Study output is saved separately in
-`results/paper_study_global_25_100_no_surrogate/clps_revised`. Neither the original
-database nor the original study is overwritten. The case plan contains the
-fixed-center reference and GA, PSO, ABC
-and SURROGATE neighborhood searches (50 seeds each, 18,000 requested FE,
-GPU objective). SURROGATE is additional to the original three-solver study.
-Compare matching CLPS rows of `study_summary.csv` and the per-case
-`independent_runs.csv` files. Reuse the same revised roots to resume.
-The fixed reference is evaluated at the original centers, not reselected
-from all the landing sites.
+referenced from the original master. The four revised optimizer cases are
+written directly alongside the original cases in
+`results/paper_study_global_25_100_no_surrogate` as
+`clps_revised_n3_ga`, `clps_revised_n3_pso`, `clps_revised_n3_abc` and
+`clps_revised_n3_surrogate`. No fixed-site or global optimization case is
+rerun. Top-level revised artifacts, including `clps_revised_study.mat`,
+`clps_revised_case_plan.csv`, and `clps_revised_study_summary.csv`, are
+namespaced so original outputs remain untouched. The four neighborhood
+searches use 50 seeds each, 18,000 requested FE, and GPU objective.
+SURROGATE is additional to the original three-solver study.
+Compare matching CLPS rows of the original and revised summaries and
+the per-case `independent_runs.csv` files. Reuse the same directory to resume.
+For revised location plots, call
+`plotPaperStudyLocations("results/paper_study_global_25_100_no_surrogate","",true)`.
 
 Override paths by name if needed (repository-relative or absolute):
 
@@ -187,7 +191,7 @@ Override paths by name if needed (repository-relative or absolute):
 ./scripts/batch/run_clps_revised_dem.ps1 `
   -DemFile data/Synthetic_Lunar_DEM_CLPS_Revised.mat `
   -DatabaseRoot results/paper_domains_parallel_v1 `
-  -OutputDirectory results/paper_study_global_25_100_no_surrogate/clps_revised `
+  -OutputDirectory results/paper_study_global_25_100_no_surrogate `
   -OriginalAnchorsFile results/paper_study_global_25_100_no_surrogate/clps_neighborhood_anchors.csv
 ```
 

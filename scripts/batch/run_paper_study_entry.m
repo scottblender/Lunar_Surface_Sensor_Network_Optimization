@@ -15,9 +15,11 @@ if isfield(request,"originalAnchorsFile")
             string(request.revisedDemFile),anchors,string(request.revisedDatabaseFile),request.validateOnly);
         if request.validateOnly
             fprintf("Revised CLPS DEM preflight complete.\n");
+            fprintf("Planned cases: clps_revised_n3_ga, clps_revised_n3_pso, clps_revised_n3_abc, clps_revised_n3_surrogate.\n");
             return
         end
     end
+    config.clpsRevisedOnly=true;
     config.neighborhoodSiteIds=anchors.SiteId;
     config.globalNetworkSizes=[];
     config.optimizers=["GA","PSO","ABC","SURROGATE"];

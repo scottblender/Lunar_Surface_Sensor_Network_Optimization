@@ -1,13 +1,16 @@
-function report = plotPaperStudyLocations(studyDirectory,demFile)
+function report = plotPaperStudyLocations(studyDirectory,demFile,revisedClpsOnly)
 % PLOTPAPERSTUDYLOCATIONS - Compare final sensor placements across paper-study cases.
 % Each case has south/north maps showing all final run locations and the
 % selected network. Network sites are pooled without assigning observer labels.
 arguments
     studyDirectory (1,1) string
     demFile (1,1) string = ""
+    revisedClpsOnly (1,1) logical = false
 end
 
-studyFile=fullfile(studyDirectory,"study.mat");
+prefix="";
+if revisedClpsOnly, prefix="clps_revised_"; end
+studyFile=fullfile(studyDirectory,prefix+"study.mat");
 assert(isfile(studyFile),"paperLocations:Study","Study checkpoint not found: %s",studyFile);
 saved=load(studyFile,"study");
 study=saved.study;
@@ -73,8 +76,8 @@ end
 key=legend(ax,[points selected],["Final location across runs","Selected network location"], ...
     "Orientation","horizontal");
 key.Layout.Tile="south";
-pngFile=fullfile(studyDirectory,"paper_case_polar_locations.png");
-pdfFile=fullfile(studyDirectory,"paper_case_polar_locations.pdf");
+pngFile=fullfile(studyDirectory,prefix+"paper_case_polar_locations.png");
+pdfFile=fullfile(studyDirectory,prefix+"paper_case_polar_locations.pdf");
 exportgraphics(fig,pngFile,"Resolution",200);
 exportgraphics(fig,pdfFile,"ContentType","image","Resolution",200);
 fprintf("Case polar plots saved to %s and %s\n",pngFile,pdfFile);

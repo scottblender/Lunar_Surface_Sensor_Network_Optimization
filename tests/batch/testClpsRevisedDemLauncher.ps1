@@ -72,7 +72,7 @@ public static class FakeMatlab {
     if ($caught -notlike '*DEM not found*' -or @(Get-ChildItem -LiteralPath $trace).Count -ne 3) {
         throw "Missing DEM did not abort: $caught"
     }
-    # The default output must be nested under the original study, not overwrite it.
+    # The default output must be the original study directory; MATLAB namespaces revised outputs.
     $env:LUNAR_TEST_EXIT = '0'
     $defaultStudy = Join-Path $testRoot 'results/paper_study_global_25_100_no_surrogate'
     $defaultMaster = Join-Path $testRoot 'results/paper_domains_parallel_v1/paper_shared/optimization_database.mat'
@@ -83,10 +83,10 @@ public static class FakeMatlab {
     }
     & $launcher -MatlabExe $fakeMatlab
     $request = Get-Content -LiteralPath (Join-Path $trace '3.json') -Raw | ConvertFrom-Json
-    if ($request.outputDirectory -ne (Join-Path $defaultStudy 'clps_revised') -or
+    if ($request.outputDirectory -ne $defaultStudy -or
         $request.databaseFile -ne $defaultMaster -or
         $request.originalAnchorsFile -ne (Join-Path $defaultStudy 'clps_neighborhood_anchors.csv')) {
-        throw 'Default revised study was not isolated inside the original study directory.'
+        throw 'Default revised study did not target the original study directory.'
     }
     Write-Host 'PASS: source master reuse, revised paths, preflight and fail-fast behavior.'
 }

@@ -19,6 +19,13 @@ assert(~isempty(config.optimizers) && all(ismember(config.optimizers,["GA","SURR
 if ~isfield(config,"objectiveBackend"), config.objectiveBackend="cpu"; end
 if ~isfield(config,"resume"), config.resume=false; end
 if ~isfield(config,"validateOnly"), config.validateOnly=false; end
+revisedOnly=isfield(config,"clpsRevisedOnly") && config.clpsRevisedOnly;
+prefix="";
+if revisedOnly
+    assert(isempty(config.globalNetworkSizes) && isfield(config,"neighborhoodSiteIds"), ...
+        "runRevisedPaperStudy:RevisedScope","Revised CLPS requires pinned anchors and no global cases.");
+    prefix="clps_revised_";
+end
 config.objectiveBackend=lower(string(config.objectiveBackend));
 assert(isscalar(config.objectiveBackend) && ismember(config.objectiveBackend,["gpu","cpu"]), ...
     "runRevisedPaperStudy:Backend","Choose gpu or cpu.");
@@ -58,7 +65,7 @@ if isfield(config,"neighborhoodSiteIds")
         "runRevisedPaperStudy:Anchors","Supply three distinct original CLPS SiteIds.");
 end
 [views,polarSelection]=derivePaperDomains(master,pinnedSites);
-if ~isempty(pinnedSites)
+if ~isempty(pinnedSites) && ~revisedOnly
     [found,columns]=ismember(pinnedSites,polarSelection.activeSites.SiteId);
     assert(all(found),"runRevisedPaperStudy:Anchors","Original CLPS SiteIds are missing.");
     membership=views.global.config.domainComparison.anchorMembership(:,columns);
@@ -74,9 +81,13 @@ config.ekf.demFile=canonicalPath(demFile);
 domains=["clps_fixed",repelem(["clps",repmat("global",1,numel(sizes))],numel(config.optimizers))];
 caseSizes=[3,repelem([3,sizes],numel(config.optimizers))];
 solvers=["SEQUENTIAL",repmat(config.optimizers,1,1+numel(sizes))];
+if revisedOnly
+    domains=domains(2:end); caseSizes=caseSizes(2:end); solvers=solvers(2:end);
+end
+optimizedCases=nnz(solvers~="SEQUENTIAL");
 casePlan=table(domains(:),caseSizes(:),solvers(:),'VariableNames',{'Domain','NetworkSize','Optimizer'});
 fprintf("Paper study | %d optimized cases | %d independent runs per case | FE %d | %s\n", ...
-    height(casePlan)-1,config.numberOfRuns,config.functionEvaluationBudget,config.objectiveBackend);
+    optimizedCases,config.numberOfRuns,config.functionEvaluationBudget,config.objectiveBackend);
 if any(config.optimizers~="ABC")
     assert(~isempty(ver('globaloptim')),"runRevisedPaperStudy:Toolbox","Global Optimization Toolbox is required.");
 end
@@ -85,12 +96,19 @@ if config.objectiveBackend=="gpu"
     assert(master.meta.measurementJacobianStorage=="on_demand", ...
         "runRevisedPaperStudy:Storage","GPU mode requires an on_demand database.");
 end
-fixed=runFixedClpsSequential(views.clps_fixed,string(config.sideOrder));
-% Each stage supplies one anchor for the neighborhood search. Retain all
-% memberships among those anchors so overlapping disks still allow matching.
-selectedAnchorIds=views.clps_fixed.meta.sharedSourceCandidateIds(fixed.selectionOrder);
-[found,anchorColumns]=ismember(selectedAnchorIds,polarSelection.anchorMasterIds);
-assert(all(found),"runRevisedPaperStudy:Anchors","A sequential site is missing from the active anchor list.");
+% Revised neighborhood searches use exactly the saved centers, without
+% re-running the fixed-site selection or generating any fixed-site result.
+if revisedOnly
+    [found,anchorColumns]=ismember(pinnedSites,polarSelection.activeSites.SiteId);
+    assert(all(found),"runRevisedPaperStudy:Anchors","An original center is missing.");
+    selectedAnchorIds=polarSelection.anchorMasterIds(anchorColumns);
+    fixed=struct(); sequentialStages=table();
+else
+    fixed=runFixedClpsSequential(views.clps_fixed,string(config.sideOrder));
+    selectedAnchorIds=views.clps_fixed.meta.sharedSourceCandidateIds(fixed.selectionOrder);
+    [found,anchorColumns]=ismember(selectedAnchorIds,polarSelection.anchorMasterIds);
+    assert(all(found),"runRevisedPaperStudy:Anchors","A sequential site is missing from the active anchor list.");
+end
 neighborhoodAnchors=polarSelection.activeSites(anchorColumns,:);
 neighborhoodAnchors.MasterCandidateId=selectedAnchorIds(:);
 membership=views.global.config.domainComparison.anchorMembership(:,anchorColumns);
@@ -100,30 +118,44 @@ views.clps=optimization.createPaperDomainView(master,find(any(membership,2)), ..
 assert(all(found) && optimization.canAssignDistinctAnchors( ...
     views.clps.config.domainComparison.anchorMembership(clpsProbe,:)), ...
     "runRevisedPaperStudy:Anchors","The sequential anchors cannot form a feasible neighborhood network.");
-sequentialStages=table((1:3).',fixed.sideOrder(:),neighborhoodAnchors.SiteId, ...
-    selectedAnchorIds(:),fixed.stageObjectives(:), ...
-    'VariableNames',{'Stage','Side','SiteId','MasterCandidateId','Objective'});
-fprintf("Sequential CLPS selections and neighborhood centers:\n");
-disp(sequentialStages);
+if revisedOnly
+    fprintf("Original CLPS neighborhood centers (fixed selection not rerun):\n");
+    disp(neighborhoodAnchors);
+else
+    sequentialStages=table((1:3).',fixed.sideOrder(:),neighborhoodAnchors.SiteId, ...
+        selectedAnchorIds(:),fixed.stageObjectives(:), ...
+        'VariableNames',{'Stage','Side','SiteId','MasterCandidateId','Objective'});
+    fprintf("Sequential CLPS selections and neighborhood centers:\n");
+    disp(sequentialStages);
+end
 if config.validateOnly
     studyIdentity(config,master);
     disp(casePlan);
     study=struct("status","validated","config",config,"casePlan",casePlan, ...
-        "plannedRuns",(height(casePlan)-1)*config.numberOfRuns, ...
+        "plannedRuns",optimizedCases*config.numberOfRuns, ...
         "sequentialStages",sequentialStages,"neighborhoodAnchors",neighborhoodAnchors);
     return
 end
 out=config.outputDirectory;
-studyFile=fullfile(out,"study.mat");
+studyFile=fullfile(out,prefix+"study.mat");
 identity=studyIdentity(config,master);
 if isfolder(out)
-    assert(config.resume,"runRevisedPaperStudy:OutputExists","Choose a new output directory or enable resume.");
-    assert(isfile(studyFile),"runRevisedPaperStudy:UnownedOutput","Output directory has no study checkpoint.");
+    if isfile(studyFile)
+        assert(config.resume,"runRevisedPaperStudy:OutputExists","Choose a new output directory or enable resume.");
+    elseif revisedOnly
+        % Existing original study files are allowed, but never adopt
+        % orphaned revised case folders or revised campaign artifacts.
+        assert(isempty(dir(fullfile(out,prefix+"*"))), ...
+            "runRevisedPaperStudy:UnownedOutput","Revised outputs exist without their checkpoint.");
+    else
+        assert(config.resume,"runRevisedPaperStudy:OutputExists","Choose a new output directory or enable resume.");
+        error("runRevisedPaperStudy:UnownedOutput","Output directory has no study checkpoint.");
+    end
 else
     assert(~isfile(out),"runRevisedPaperStudy:OutputExists","Output path is a file.");
     mkdir(out);
 end
-lockPath=fullfile(out,"study.lock");
+lockPath=fullfile(out,prefix+"study.lock");
 lock=java.io.File(char(lockPath));
 assert(lock.createNewFile(),"runRevisedPaperStudy:Locked","A running study or stale study.lock owns this directory.");
 lockCleanup=onCleanup(@()delete(lockPath)); %#ok<NASGU>
@@ -148,11 +180,17 @@ cache=struct();
 objectiveOverride=[];
 preparedDomain="";
 try
-    writetable(casePlan,fullfile(out,"case_plan.csv"));
-    writetable(polarSelection.comparison,fullfile(out,"polar_visibility_comparison.csv"));
-    writetable(polarSelection.activeSites,fullfile(out,"active_clps_anchors.csv"));
-    writetable(sequentialStages,fullfile(out,"sequential_stages.csv"));
-    writetable(neighborhoodAnchors,fullfile(out,"clps_neighborhood_anchors.csv"));
+    writetable(casePlan,fullfile(out,prefix+"case_plan.csv"));
+    if ~revisedOnly
+        writetable(polarSelection.comparison,fullfile(out,"polar_visibility_comparison.csv"));
+        writetable(polarSelection.activeSites,fullfile(out,"active_clps_anchors.csv"));
+        writetable(sequentialStages,fullfile(out,"sequential_stages.csv"));
+    end
+    if revisedOnly
+        writetable(neighborhoodAnchors,fullfile(out,prefix+"neighborhood_anchors.csv"));
+    else
+        writetable(neighborhoodAnchors,fullfile(out,"clps_neighborhood_anchors.csv"));
+    end
     for index=1:numel(study.cases)
         current=study.cases{index};
         key=sprintf("n%d",current.networkSize);
@@ -164,6 +202,7 @@ try
     for index=numel(study.cases)+1:height(casePlan)
         domain=domains(index); n=caseSizes(index); solver=solvers(index);
         name=sprintf("%s_n%d",domain,n);
+        if revisedOnly, name=sprintf("clps_revised_n%d",n); end
         if solver~="SEQUENTIAL", name=name+"_"+lower(solver); end
         fprintf("\nCase %d of %d | %s\n",index,height(casePlan),name);
         folder=fullfile(out,name);
@@ -248,7 +287,7 @@ try
     end
     rows=vertcat(study.cases{:});
     summary=struct2table(rmfield(rows,["masterCandidateIds","runObjectives","coverageByObject"]));
-    writetable(summary,fullfile(out,"study_summary.csv"));
+    writetable(summary,fullfile(out,prefix+"study_summary.csv"));
     study.summary=summary;
     if config.makePlots, plotRevisedPaperStudy(study); end
     study.status="complete";

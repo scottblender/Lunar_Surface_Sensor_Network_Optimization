@@ -135,15 +135,52 @@ else
 end
 config=paperStudyConfiguration(file,fullfile(folder,"revised"));
 config.globalNetworkSizes=[]; config.optimizers=["GA","PSO","ABC","SURROGATE"];
-config.neighborhoodSiteIds=pinned;
+config.neighborhoodSiteIds=pinned; config.clpsRevisedOnly=true;
 config.objectiveBackend="cpu"; config.validateOnly=true;
 study=runRevisedPaperStudy(config);
 verifyEqual(testCase,study.plannedRuns,200);
-verifyEqual(testCase,study.casePlan.Domain,["clps_fixed";repmat("clps",4,1)]);
-verifyEqual(testCase,study.casePlan.Optimizer,["SEQUENTIAL";"GA";"PSO";"ABC";"SURROGATE"]);
+verifyEqual(testCase,study.casePlan.Domain,repmat("clps",4,1));
+verifyEqual(testCase,study.casePlan.Optimizer,["GA";"PSO";"ABC";"SURROGATE"]);
+verifyTrue(testCase,isempty(study.sequentialStages));
 verifyEqual(testCase,sort(study.neighborhoodAnchors.SiteId),sort(pinned));
 verifyEqual(testCase,study.config.ekf.demFile,string(demFile));
 verifyFalse(testCase,isfolder(config.outputDirectory));
+end
+function testRevisedClpsWritesOnlyNamespacedNeighborhoodResults(testCase)
+folder=string(tempname); mkdir(folder); testCase.addTeardown(@()rmdir(folder,'s'));
+[~,file]=createRevisedStudyFixture(folder);
+out=fullfile(folder,"original_study"); mkdir(out);
+study=struct("status","original"); save(fullfile(out,"study.mat"),"study");
+writelines("original summary",fullfile(out,"study_summary.csv"));
+writelines("original anchors",fullfile(out,"clps_neighborhood_anchors.csv"));
+mkdir(fullfile(out,"clps_n3_abc")); mkdir(fullfile(out,"clps_fixed_n3")); mkdir(fullfile(out,"global_n3_abc"));
+listing=dir(out); before=sort(string({listing.name}));
+config=paperStudyConfiguration(file,out);
+config.globalNetworkSizes=[]; config.clpsRevisedOnly=true;
+config.neighborhoodSiteIds=["BGM1";"BGM2";"IM3"];
+config.optimizer="ABC"; config.objectiveBackend="cpu";
+config.populationSize=8; config.functionEvaluationBudget=24;
+config.numberOfRuns=1; config.monteCarloSamples=12; config.makePlots=true;
+revised=runRevisedPaperStudy(config);
+verifyEqual(testCase,revised.status,"complete");
+verifyEqual(testCase,numel(revised.cases),1);
+verifyEqual(testCase,revised.cases{1}.name,"clps_revised_n3_abc");
+verifyTrue(testCase,isempty(revised.sequentialStages));
+original=load(fullfile(out,"study.mat"),"study");
+verifyEqual(testCase,original.study,study);
+verifyEqual(testCase,readlines(fullfile(out,"study_summary.csv")),"original summary");
+verifyEqual(testCase,readlines(fullfile(out,"clps_neighborhood_anchors.csv")),"original anchors");
+listing=dir(out); actual=setdiff(string({listing.name}),before);
+expected=["clps_revised_n3_abc","clps_revised_study.mat","clps_revised_case_plan.csv", ...
+    "clps_revised_neighborhood_anchors.csv","clps_revised_study_summary.csv", ...
+    "clps_revised_global_monte_carlo_comparison.png","clps_revised_global_monte_carlo_comparison.pdf"];
+verifyEqual(testCase,sort(actual),sort(expected));
+resumed=runRevisedPaperStudy(config);
+verifyEqual(testCase,resumed.cases{1}.masterCandidateIds,revised.cases{1}.masterCandidateIds);
+locations=plotPaperStudyLocations(out,"",true);
+verifyEqual(testCase,locations.Runs,1);
+verifyTrue(testCase,isfile(fullfile(out,"clps_revised_paper_case_polar_locations.png")));
+verifyFalse(testCase,isfile(fullfile(out,"paper_case_polar_locations.png")));
 end
 function testRevisedClpsReusesGlobalCandidateIds(testCase)
 folder=string(tempname); mkdir(folder); testCase.addTeardown(@()rmdir(folder,'s'));
