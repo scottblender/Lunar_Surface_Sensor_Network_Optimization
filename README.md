@@ -345,3 +345,27 @@ Thus it is an end-to-end study rerun, not a strict fixed-prior/fixed-anchor
 terrain-only sensitivity experiment. Native DEM sampling and 15-km observer
 candidate spacing remain distinct; interpolation alone cannot restore terrain
 information. The original and local-revision outputs remain unchanged.
+
+## Inspect the original synthetic and full-resolution DEMs
+
+Before rebuilding a database, run in MATLAB:
+
+```matlab
+setupProject;
+report = compareGlobalDemElevations;
+```
+
+This uses the same DEM loader as the optimizer, aligns the two models on
+identical geographic coordinates, and plots the two elevation fields, their
+difference (full minus synthetic), and the residual after fitting a low-degree
+global spatial trend. Statistics are area weighted. The trend diagnostic
+does not modify either DEM and does not prove a reference-datum difference.
+Use `GridStepDeg=0.0625` for a denser comparison grid or
+`OutputDirectory="results/dem_comparison_synthetic_vs_full"` to save the
+Excel summary and EPS figure. For a local inspection of the selected CLPS
+regions, the existing comparison function accepts the full DEM directly:
+
+```matlab
+[local,figures] = compareClpsDemElevations( ...
+    "data/Synthetic_Lunar_DEM.mat","data/Full_Resolution_DEM.mat");
+```

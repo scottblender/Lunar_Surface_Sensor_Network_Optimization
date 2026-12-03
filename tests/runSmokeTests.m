@@ -7,6 +7,7 @@ setupProject;
 testFiles = [
     "tests/setup/testAnalysisUtilities.m"
     "tests/database/testClpsDemElevations.m"
+    "tests/database/testGlobalDemElevations.m"
     "tests/optimization/testOptimizers.m"
     "tests/optimization/testBatchedInformationObjective.m"
     "tests/optimization/testGaLocationPlots.m"
