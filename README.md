@@ -261,3 +261,32 @@ See [test guide](tests/README.md), [database details](docs/domain_databases.md),
 [historical inventory](archive/README.md). Legacy low-level domain builders remain
 for recovery; the paper launcher defaults to the shared master. Archive files
 stay off the MATLAB path.
+
+## CLPS terrain-fidelity manuscript assets
+
+After both CLPS campaigns have completed, run from the MATLAB Command Window:
+
+```matlab
+setupProject;
+report = postprocessClpsTerrainManuscript;
+```
+
+Outputs are in `results/paper_study_global_25_100_no_surrogate/clps_manuscript`.
+The analysis reads the two saved studies and indexed databases without rerunning
+an optimizer or modifying study outputs. It exports PDF/450-dpi PNG versions
+of `dem_comparison`, `rso_measurement_screening`, `optimizer_convergence`, and
+`horizon_profiles`, plus CSV and booktabs LaTeX fragments for anchors, study
+settings, terrain/horizon differences, RSO accepted fractions, run statistics,
+tracking performance, cross-scored networks and placement shifts.
+
+The screening network is the lowest-cost original three-observer network
+(ties in GA/PSO/ABC order), evaluated at identical sites, nominal trajectories
+and epochs on both DEMs. The map marks the old best network with circles and
+the revised best network with triangles. Screening percentages use all
+sensor–epoch opportunities per RSO; categories are evaluated in elevation,
+terrain, then celestial order. The convergence plots show median and IQR at
+common FE counts only when every paired run has a feasible incumbent at that
+count. Cross-scoring uses stable physical candidate IDs, and shifts are matched
+by assigned CLPS anchor. Costs are joint network costs, not per-site costs.
+The plots use short scenario labels, consistent fonts and shared paired
+terrain scales; use the manuscript's captions and source-product citations.
