@@ -10,20 +10,28 @@ config.validateOnly=request.validateOnly;
 if isfield(request,"originalAnchorsFile")
     % A revised DEM comparison uses the original three CLPS centers only.
     anchors=readtable(string(request.originalAnchorsFile),"TextType","string");
+    if isfield(request,"finalizeOnly"), config.finalizeOnly=request.finalizeOnly; end
     if isfield(request,"revisedDemFile")
+        if isfield(config,"finalizeOnly") && config.finalizeOnly
+            assert(isfile(string(request.revisedDatabaseFile)),"paperStudy:MissingRevision", ...
+                "Finalization requires a completed revised database.");
+        end
         config.masterDatabaseFile=buildRevisedClpsDatabase(string(request.databaseFile), ...
             string(request.revisedDemFile),anchors,string(request.revisedDatabaseFile),request.validateOnly, ...
             request.useParallel,request.maxWorkers);
         if request.validateOnly
             fprintf("Revised CLPS DEM preflight complete.\n");
-            fprintf("Planned cases: clps_revised_n3_ga, clps_revised_n3_pso, clps_revised_n3_abc, clps_revised_n3_surrogate.\n");
+            fprintf("Planned cases: clps_revised_n3_ga, clps_revised_n3_pso, clps_revised_n3_abc.\n");
             return
         end
     end
     config.clpsRevisedOnly=true;
     config.neighborhoodSiteIds=anchors.SiteId;
     config.globalNetworkSizes=[];
-    config.optimizers=["GA","PSO","ABC","SURROGATE"];
+    config.optimizers=["GA","PSO","ABC"];
 end
 study=runRevisedPaperStudy(config);
 fprintf("\nFinal study status: %s\n",study.status);
+if ~config.validateOnly
+    assert(study.status=="complete","paperStudy:Incomplete","Study did not finish.");
+end

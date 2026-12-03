@@ -57,7 +57,7 @@ public static class FakeMatlab {
         if ($request.databaseFile -ne $master -or $request.revisedDatabaseFile -ne $revised -or
             $request.revisedDemFile -ne $dem -or $request.outputDirectory -ne $out -or
             $request.originalAnchorsFile -ne $anchors -or $request.validateOnly -ne ($i -eq 1) -or
-            $request.useParallel -ne ($i -eq 1) -or $request.maxWorkers -ne 2) {
+            $request.useParallel -ne ($i -eq 1) -or $request.maxWorkers -ne 2 -or $request.finalizeOnly) {
             throw 'Incorrect revised study request.'
         }
     }
@@ -82,12 +82,12 @@ public static class FakeMatlab {
         New-Item -ItemType Directory -Force -Path (Split-Path -Parent $path) | Out-Null
         [IO.File]::WriteAllText($path,'')
     }
-    & $launcher -MatlabExe $fakeMatlab
+    & $launcher -MatlabExe $fakeMatlab -FinalizeOnly
     $request = Get-Content -LiteralPath (Join-Path $trace '3.json') -Raw | ConvertFrom-Json
     if ($request.outputDirectory -ne $defaultStudy -or
         $request.databaseFile -ne $defaultMaster -or
         $request.originalAnchorsFile -ne (Join-Path $defaultStudy 'clps_neighborhood_anchors.csv') -or
-        $request.useParallel -or $request.maxWorkers -ne 2) {
+        $request.useParallel -or $request.maxWorkers -ne 2 -or !$request.finalizeOnly) {
         throw 'Default revised study did not target the original study directory.'
     }
     Write-Host 'PASS: source master reuse, revised paths, preflight and fail-fast behavior.'

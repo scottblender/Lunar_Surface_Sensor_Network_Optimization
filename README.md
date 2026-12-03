@@ -170,18 +170,28 @@ uses the revised affected candidates and the untouched original candidates.
 
 The revised manifest and copy-on-write affected chunks are saved in
 `results/paper_domains_parallel_v1/clps_revised`. All other chunks remain
-referenced from the original master. The four revised optimizer cases are
+referenced from the original master. The three revised optimizer cases are
 written directly alongside the original cases in
 `results/paper_study_global_25_100_no_surrogate` as
-`clps_revised_n3_ga`, `clps_revised_n3_pso`, `clps_revised_n3_abc` and
-`clps_revised_n3_surrogate`. No fixed-site or global optimization case is
+`clps_revised_n3_ga`, `clps_revised_n3_pso` and `clps_revised_n3_abc`. No fixed-site or global optimization case is
 rerun. Top-level revised artifacts, including `clps_revised_study.mat`,
 `clps_revised_case_plan.csv`, and `clps_revised_study_summary.csv`, are
-namespaced so original outputs remain untouched. The four neighborhood
+namespaced so original outputs remain untouched. The three neighborhood
 searches use 50 seeds each, 18,000 requested FE, and GPU objective.
-SURROGATE is additional to the original three-solver study.
 Compare matching CLPS rows of the original and revised summaries and
 the per-case `independent_runs.csv` files. Reuse the same directory to resume.
+An interrupted former four-solver revised campaign can be finalized without
+rerunning completed optimizers using:
+
+```powershell
+./scripts/batch/run_clps_revised_dem.ps1 -FinalizeOnly
+```
+
+This verifies 150 seed checkpoints and case artifacts, repairs missing
+post-processing from saved runs, and writes the three-case final summary.
+It refuses to launch missing optimizer runs; omit `-FinalizeOnly` to resume
+them. The obsolete `clps_revised_n3_surrogate` folder is not reused or
+automatically removed.
 For revised location plots, call
 `plotPaperStudyLocations("results/paper_study_global_25_100_no_surrogate","",true)`.
 

@@ -13,6 +13,7 @@ param(
     [string]$RevisedDemFile = '',
     [string]$RevisedDatabaseFile = '',
     [switch]$UseParallel,
+    [switch]$FinalizeOnly,
     [ValidateRange(1,10000)][int]$MaxWorkers = 2
 )
 Set-StrictMode -Version Latest
@@ -65,6 +66,7 @@ try {
         $request.revisedDatabaseFile = Resolve-RepoPath $RevisedDatabaseFile
         $request.useParallel = $UseParallel.IsPresent
         $request.maxWorkers = $MaxWorkers
+        $request.finalizeOnly = $FinalizeOnly.IsPresent
         if (!(Test-Path -LiteralPath $request.revisedDemFile -PathType Leaf)) {
             throw "DEM not found: $($request.revisedDemFile)"
         }

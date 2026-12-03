@@ -134,13 +134,15 @@ else
     pinned=[near(1);far(1);other];
 end
 config=paperStudyConfiguration(file,fullfile(folder,"revised"));
-config.globalNetworkSizes=[]; config.optimizers=["GA","PSO","ABC","SURROGATE"];
+config.globalNetworkSizes=[]; config.optimizers=["GA","PSO","ABC"];
 config.neighborhoodSiteIds=pinned; config.clpsRevisedOnly=true;
 config.objectiveBackend="cpu"; config.validateOnly=true;
 study=runRevisedPaperStudy(config);
-verifyEqual(testCase,study.plannedRuns,200);
-verifyEqual(testCase,study.casePlan.Domain,repmat("clps",4,1));
-verifyEqual(testCase,study.casePlan.Optimizer,["GA";"PSO";"ABC";"SURROGATE"]);
+verifyEqual(testCase,study.plannedRuns,150);
+verifyEqual(testCase,study.casePlan.Domain,repmat("clps",3,1));
+verifyEqual(testCase,study.casePlan.Optimizer,["GA";"PSO";"ABC"]);
+bad=config; bad.optimizers=["ABC","SURROGATE"];
+verifyError(testCase,@()runRevisedPaperStudy(bad),"runRevisedPaperStudy:RevisedOptimizers");
 verifyTrue(testCase,isempty(study.sequentialStages));
 verifyEqual(testCase,sort(study.neighborhoodAnchors.SiteId),sort(pinned));
 verifyEqual(testCase,study.config.ekf.demFile,string(demFile));
@@ -181,6 +183,37 @@ locations=plotPaperStudyLocations(out,"",true);
 verifyEqual(testCase,locations.Runs,1);
 verifyTrue(testCase,isfile(fullfile(out,"clps_revised_paper_case_polar_locations.png")));
 verifyFalse(testCase,isfile(fullfile(out,"paper_case_polar_locations.png")));
+% Simulate a legacy campaign interrupted at SURROGATE. Its scientific
+% identity is unchanged, but its optimizer list and two source stamps differ.
+study=resumed; study.status="running";
+study.config.optimizers=["ABC","SURROGATE"];
+study.identity.config.optimizers=study.config.optimizers;
+study.casePlan=[study.casePlan;table("clps",3,"SURROGATE", ...
+    'VariableNames',study.casePlan.Properties.VariableNames)];
+for j=1:numel(study.identity.files)
+    if endsWith(study.identity.files{j}{1},"runRevisedPaperStudy.m")
+        study.identity.files{j}{3}=study.identity.files{j}{3}-1;
+    end
+end
+save(fullfile(out,"clps_revised_study.mat"),"study","-v7.3");
+surrogate=fullfile(out,"clps_revised_n3_surrogate"); mkdir(surrogate);
+seedFile=fullfile(revised.cases{1}.folder,"seed_1000","checkpoint.mat");
+beforeSeed=dir(seedFile);
+config.finalizeOnly=true;
+finished=runRevisedPaperStudy(config);
+verifyEqual(testCase,finished.status,"complete");
+verifyEqual(testCase,finished.casePlan.Optimizer,"ABC");
+verifyEqual(testCase,numel(finished.cases),1);
+summary=readtable(fullfile(out,"clps_revised_study_summary.csv"),"TextType","string");
+verifyEqual(testCase,summary.optimizer,"ABC");
+verifyTrue(testCase,isfolder(surrogate)); % cleanup is explicitly user-controlled
+afterSeed=dir(seedFile); verifyEqual(testCase,afterSeed.datenum,beforeSeed.datenum);
+% A missing case artifact is rebuilt using the same seed, not reoptimized.
+delete(fullfile(finished.cases{1}.folder,"selected_network.csv"));
+finished=runRevisedPaperStudy(config);
+verifyEqual(testCase,finished.status,"complete");
+verifyTrue(testCase,isfile(fullfile(finished.cases{1}.folder,"selected_network.csv")));
+afterSeed=dir(seedFile); verifyEqual(testCase,afterSeed.datenum,beforeSeed.datenum);
 end
 function testRevisedClpsReusesGlobalCandidateIds(testCase)
 folder=string(tempname); mkdir(folder); testCase.addTeardown(@()rmdir(folder,'s'));

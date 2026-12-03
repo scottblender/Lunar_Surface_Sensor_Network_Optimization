@@ -8,11 +8,13 @@ param(
     [string]$OriginalAnchorsFile = 'results/paper_study_global_25_100_no_surrogate/clps_neighborhood_anchors.csv',
     [string]$MatlabExe = 'matlab',
     [switch]$PreflightOnly,
+    [switch]$FinalizeOnly,
     [switch]$UseParallel,
     [ValidateRange(1,10000)][int]$MaxWorkers = 2
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+if ($PreflightOnly -and $FinalizeOnly) { throw 'Choose PreflightOnly or FinalizeOnly, not both.' }
 $repoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../..')).ProviderPath
 function Resolve-RepoPath([string]$Value) {
     if ([IO.Path]::IsPathRooted($Value)) { return [IO.Path]::GetFullPath($Value) }
@@ -31,4 +33,4 @@ if (!(Test-Path -LiteralPath $anchorsPath -PathType Leaf)) { throw "Original CLP
     -RevisedDatabaseFile (Join-Path $dbRoot 'clps_revised/optimization_database.mat') `
     -RevisedDemFile $demPath -OutputDirectory $outPath -MatlabExe $MatlabExe `
     -OriginalAnchorsFile $anchorsPath -ValidateOnly:$PreflightOnly `
-    -UseParallel:$UseParallel -MaxWorkers $MaxWorkers
+    -UseParallel:$UseParallel -MaxWorkers $MaxWorkers -FinalizeOnly:$FinalizeOnly

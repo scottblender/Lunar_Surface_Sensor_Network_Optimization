@@ -20,6 +20,12 @@ if ~isfield(config,"objectiveBackend"), config.objectiveBackend="cpu"; end
 if ~isfield(config,"resume"), config.resume=false; end
 if ~isfield(config,"validateOnly"), config.validateOnly=false; end
 revisedOnly=isfield(config,"clpsRevisedOnly") && config.clpsRevisedOnly;
+finalizeOnly=isfield(config,"finalizeOnly") && config.finalizeOnly;
+assert(~finalizeOnly || revisedOnly,"runRevisedPaperStudy:FinalizeScope","FinalizeOnly is for revised CLPS.");
+if revisedOnly
+    assert(all(ismember(config.optimizers,["GA","PSO","ABC"])), ...
+        "runRevisedPaperStudy:RevisedOptimizers","Revised CLPS supports GA, PSO and ABC only.");
+end
 prefix="";
 if revisedOnly
     assert(isempty(config.globalNetworkSizes) && isfield(config,"neighborhoodSiteIds"), ...
@@ -88,10 +94,10 @@ optimizedCases=nnz(solvers~="SEQUENTIAL");
 casePlan=table(domains(:),caseSizes(:),solvers(:),'VariableNames',{'Domain','NetworkSize','Optimizer'});
 fprintf("Paper study | %d optimized cases | %d independent runs per case | FE %d | %s\n", ...
     optimizedCases,config.numberOfRuns,config.functionEvaluationBudget,config.objectiveBackend);
-if any(config.optimizers~="ABC")
+if ~finalizeOnly && any(config.optimizers~="ABC")
     assert(~isempty(ver('globaloptim')),"runRevisedPaperStudy:Toolbox","Global Optimization Toolbox is required.");
 end
-if config.objectiveBackend=="gpu"
+if ~finalizeOnly && config.objectiveBackend=="gpu"
     assert(~isempty(ver('parallel')) && canUseGPU,"runRevisedPaperStudy:GPU","A supported NVIDIA GPU is required.");
     assert(master.meta.measurementJacobianStorage=="on_demand", ...
         "runRevisedPaperStudy:Storage","GPU mode requires an on_demand database.");
@@ -164,15 +170,37 @@ rngCleanup=onCleanup(@()rng(rngState)); %#ok<NASGU>
 if isfile(studyFile)
     saved=load(studyFile,"study");
     study=saved.study;
-    assert(isfield(study,"identity") && isequaln(study.identity,identity), ...
+    assert(isfield(study,"identity") && (isequaln(study.identity,identity) || ...
+        (revisedOnly && compatibleRevisedCheckpoint(study.identity,identity))), ...
         "runRevisedPaperStudy:ResumeMismatch","The study inputs, settings or code changed. Use a new directory.");
-    if study.status=="complete", return; end
+    if revisedOnly
+        % Keep only a verified prefix of the current three-case plan. An
+        % interrupted post-processing step can be regenerated from seed files.
+        keep=0;
+        for index=1:min(numel(study.cases),height(casePlan))
+            current=study.cases{index};
+            if ~verifyCompletedCase(current,config,solvers(index)), break; end
+            keep=index;
+            fprintf("Verified completed case: %s (%d runs).\n",current.name,config.numberOfRuns);
+        end
+        study.cases=study.cases(1:keep);
+        study.config=config; study.identity=identity; study.casePlan=casePlan;
+    elseif study.status=="complete"
+        return
+    end
 else
     study=struct("version","revised_paper_study_v2","status","running", ...
         "config",config,"masterDatabaseFile",config.masterDatabaseFile, ...
         "identity",identity,"casePlan",casePlan,"polarSelection",polarSelection, ...
         "fixedSelection",fixed,"sequentialStages",sequentialStages, ...
         "neighborhoodAnchors",neighborhoodAnchors,"cases",{{}},"gpuMetadata",struct());
+end
+if finalizeOnly
+    for index=1:height(casePlan)
+        folder=fullfile(out,"clps_revised_n3_"+lower(solvers(index)));
+        assert(allSeedCheckpoints(folder,config),"runRevisedPaperStudy:MissingRuns", ...
+            "Incomplete seed checkpoints for %s. Run without -FinalizeOnly to finish missing runs.",solvers(index));
+    end
 end
 study.status="running";
 saveStudyCheckpoint(studyFile,"study",study);
@@ -215,7 +243,7 @@ try
             localIds=fixed.sensorIndices; objective=fixed.objective;
             runObjectives=objective;
         else
-            if config.objectiveBackend=="gpu" && domain~=preparedDomain
+            if config.objectiveBackend=="gpu" && domain~=preparedDomain && ~allSeedCheckpoints(folder,config)
                 objectiveOverride=[]; % Release the prior view before allocating the next one.
                 if domain=="clps"
                     probeNetworks={clpsProbe(:).'};
@@ -290,6 +318,17 @@ try
     writetable(summary,fullfile(out,prefix+"study_summary.csv"));
     study.summary=summary;
     if config.makePlots, plotRevisedPaperStudy(study); end
+    assert(numel(study.cases)==height(casePlan),"runRevisedPaperStudy:Incomplete","Case plan not completed.");
+    if revisedOnly
+        for index=1:height(casePlan)
+            assert(verifyCompletedCase(study.cases{index},config,solvers(index)), ...
+                "runRevisedPaperStudy:Incomplete","Case verification failed: %s",solvers(index));
+        end
+        fprintf("Verified all %d revised CLPS cases and %d independent runs.\n",height(casePlan),optimizedCases*config.numberOfRuns);
+    end
+    for field=["failureIdentifier","failureMessage"]
+        if isfield(study,field), study=rmfield(study,field); end
+    end
     study.status="complete";
     saveStudyCheckpoint(studyFile,"study",study);
 catch err
@@ -319,7 +358,76 @@ for k=1:numel(paths)
     assert(isscalar(info) && ~info.isdir,"runRevisedPaperStudy:Input","Missing input: %s",paths(k));
     metadata{k}={paths(k),info.bytes,info.datenum};
 end
-identity=struct("config",rmfield(config,["resume","validateOnly"]),"files",{metadata});
+exclude=["resume","validateOnly"];
+if isfield(config,"finalizeOnly"), exclude(end+1)="finalizeOnly"; end
+identity=struct("config",rmfield(config,exclude),"files",{metadata});
+end
+
+function ok=compatibleRevisedCheckpoint(old,new)
+% Explicit migration for removal of SURROGATE and completion auditing.
+% Scientific inputs and all other MATLAB source metadata must still match.
+ok=false;
+if ~isfield(old,"config") || ~isfield(old,"files"), return; end
+prior=old.config;
+if ~isfield(prior,"optimizers") || ~any(prior.optimizers=="SURROGATE"), return; end
+prior.optimizers=prior.optimizers(prior.optimizers~="SURROGATE");
+if ~isequaln(prior,new.config), return; end
+allowed=["runRevisedPaperStudy.m","run_paper_study_entry.m"];
+oldPaths=string(cellfun(@(v)char(v{1}),old.files,"UniformOutput",false));
+newPaths=string(cellfun(@(v)char(v{1}),new.files,"UniformOutput",false));
+oldKeep=~endsWith(oldPaths,allowed(1)) & ~endsWith(oldPaths,allowed(2));
+newKeep=~endsWith(newPaths,allowed(1)) & ~endsWith(newPaths,allowed(2));
+ok=isequaln(old.files(oldKeep),new.files(newKeep));
+end
+
+function ok=allSeedCheckpoints(folder,config)
+ok=true;
+for seed=config.baseSeed+(0:config.numberOfRuns-1)
+    if ~isfile(fullfile(folder,sprintf("seed_%d",seed),"checkpoint.mat"))
+        ok=false; return
+    end
+end
+end
+
+function ok=verifyCompletedCase(current,config,solver)
+% Do not trust a completed flag alone: confirm case outputs and every seed.
+ok=false;
+name="clps_revised_n3_"+lower(solver);
+folder=fullfile(config.outputDirectory,name);
+try
+    if string(current.name)~=name || string(current.optimizer)~=solver || ...
+        current.networkSize~=3 || string(current.domain)~="clps" || ...
+        ~isfinite(current.objective) || ~allSeedCheckpoints(folder,config), return; end
+    required=["domain_manifest.mat","independent_runs.csv","selected_network.csv", ...
+        "global_benchmark.mat","global_monte_carlo.csv","ekf_validation.mat"];
+    if ~all(isfile(fullfile(folder,required))), return; end
+    runs=readtable(fullfile(folder,"independent_runs.csv"));
+    seeds=(config.baseSeed+(0:config.numberOfRuns-1)).';
+    if height(runs)~=config.numberOfRuns || ~isequal(runs.seed,seeds) || ...
+        ~isequal(runs.requestedFE,repmat(config.functionEvaluationBudget,numel(seeds),1)) || ...
+        any(~isfinite(runs.objective)) || numel(current.runObjectives)~=numel(seeds), return; end
+    for j=1:numel(seeds)
+        saved=load(fullfile(folder,sprintf("seed_%d",seeds(j)),"checkpoint.mat"),"record");
+        record=saved.record;
+        if record.seed~=seeds(j) || record.requestedFE~=config.functionEvaluationBudget || ...
+            ~isfinite(record.objective) || numel(record.ids)~=3 || numel(unique(record.ids))~=3 || ...
+            record.objective~=current.runObjectives(j) || ...
+            abs(record.objective-runs.objective(j))>1e-10*max(1,abs(record.objective)), return; end
+    end
+    selected=readtable(fullfile(folder,"selected_network.csv"));
+    if height(selected)~=3 || ~isequal(selected.MasterCandidateId(:),current.masterCandidateIds(:)), return; end
+    saved=load(fullfile(folder,"ekf_validation.mat"),"validation");
+    if isempty(saved.validation.rmsPositionErrorKm) || ~all(isfinite(saved.validation.rmsPositionErrorKm),"all") || ...
+        ~all(isfinite(saved.validation.positionThreeSigmaNormsKm),"all"), return; end
+    saved=load(fullfile(folder,"global_benchmark.mat"),"benchmark");
+    if numel(saved.benchmark.objectives)~=config.monteCarloSamples || ...
+        ~all(isfinite(saved.benchmark.objectives)), return; end
+    samples=readtable(fullfile(folder,"global_monte_carlo.csv"));
+    if height(samples)~=config.monteCarloSamples, return; end
+    ok=true;
+catch
+    % Incomplete/corrupt post-processing must be regenerated, not declared done.
+end
 end
 
 function [ids,objective,objectives] = runPaperSearchCase(config,databaseFile,folder,name,solver,n,override)
@@ -340,10 +448,16 @@ for index=1:config.numberOfRuns
     fprintf("Run %d of %d | Seed %d",index,config.numberOfRuns,seed);
     if isfile(checkpoint)
         saved=load(checkpoint,"record");
-        records{index}=saved.record;
+        record=saved.record;
+        assert(record.seed==seed && record.requestedFE==config.functionEvaluationBudget && ...
+            isfinite(record.objective) && numel(record.ids)==n, ...
+            "runRevisedPaperStudy:RunCheckpoint","Invalid existing run checkpoint: %s",checkpoint);
+        records{index}=record;
         fprintf(" | Reused\n");
         continue
     end
+    assert(~isfield(config,"finalizeOnly") || ~config.finalizeOnly, ...
+        "runRevisedPaperStudy:MissingRuns","FinalizeOnly cannot start new optimizer runs.");
     fprintf("\n");
     if isfolder(runFolder)
         archive=fullfile(folder,"interrupted");
