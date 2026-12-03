@@ -8,7 +8,8 @@ param(
     [string]$DatabaseFile = '',
     [string]$OutputDirectory = 'results/paper_study_global_25_100_no_surrogate',
     [string]$MatlabExe = 'matlab',
-    [switch]$ValidateOnly
+    [switch]$ValidateOnly,
+    [string]$OriginalAnchorsFile = ''
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -46,6 +47,11 @@ try {
         databaseFile = $dbPath
         outputDirectory = $outputPath
         validateOnly = $ValidateOnly.IsPresent
+    }
+    if ($OriginalAnchorsFile) {
+        $anchorsPath = Resolve-RepoPath $OriginalAnchorsFile
+        if (!(Test-Path -LiteralPath $anchorsPath -PathType Leaf)) { throw "Original CLPS anchors not found: $anchorsPath" }
+        $request.originalAnchorsFile = $anchorsPath
     }
     [IO.File]::WriteAllText($requestPath, (ConvertTo-Json -InputObject $request), (New-Object Text.UTF8Encoding($false)))
     [Environment]::SetEnvironmentVariable('LUNAR_PAPER_STUDY_REQUEST',$requestPath,'Process')

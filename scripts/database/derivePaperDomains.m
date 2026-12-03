@@ -1,5 +1,6 @@
-function [views,report] = derivePaperDomains(shared)
+function [views,report] = derivePaperDomains(shared,pinnedSites)
 % DERIVEPAPERDOMAINS - Reuse one physical database and choose a visibility proxy.
+if nargin<2, pinnedSites=strings(0,1); end
 assert(shared.config.domainComparison.domain=="paper_shared", ...
     "derivePaperDomains:Domain","Supply the paper_shared master manifest.");
 sites=shared.config.domainComparison.sites;
@@ -28,6 +29,13 @@ end
 % Ties use CSV order, documented in the report rather than hidden randomness.
 [~,winner]=max(scores);
 selectedPole=options(winner);
+criterion="maximum accepted sensor-object-epochs at exact proxy; ties use CSV order";
+pinnedPole=options(ismember(sites.SiteId(options),pinnedSites));
+assert(numel(pinnedPole)<=1,"derivePaperDomains:PinnedPole","At most one polar proxy can be pinned.");
+if ~isempty(pinnedPole)
+    selectedPole=pinnedPole;
+    criterion="original CLPS neighborhood polar proxy held fixed for DEM comparison";
+end
 active=sites.Role=="anchor"; active(selectedPole)=true;
 activeSites=sites(active,:);
 membership=dist(:,active)<=100+1e-8;
@@ -36,7 +44,7 @@ views.clps_fixed=optimization.createPaperDomainView(shared,fixedIds,"clps_fixed"
 views.clps=optimization.createPaperDomainView(shared,find(any(membership,2)),"clps",membership,activeSites);
 views.global=optimization.createPaperDomainView(shared,(1:numel(lat)).',"global",membership,activeSites);
 report=struct("selectedSiteId",sites.SiteId(selectedPole), ...
-    "criterion","maximum accepted sensor-object-epochs at exact proxy; ties use CSV order", ...
+    "criterion",criterion, ...
     "comparison",table(sites.SiteId(options),sites.LatitudeDeg(options),sites.LongitudeDeg(options),scores, ...
     'VariableNames',{'SiteId','LatitudeDeg','LongitudeDeg','AcceptedSensorObjectEpochs'}), ...
     "activeSites",activeSites,"anchorMasterIds",anchorIds(active).', ...

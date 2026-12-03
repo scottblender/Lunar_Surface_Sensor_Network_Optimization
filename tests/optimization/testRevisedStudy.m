@@ -115,6 +115,36 @@ verifyEqual(testCase,study.casePlan.NetworkSize(5:22),repelem([3;5;7;10;25;100],
 verifyEqual(testCase,study.casePlan.Optimizer(5:22),repmat(["GA";"PSO";"ABC"],6,1));
 verifyFalse(testCase,isfolder(config.outputDirectory));
 end
+function testClpsOnlyRevisedDemPlan(testCase)
+folder=string(tempname); mkdir(folder); testCase.addTeardown(@()rmdir(folder,'s'));
+[db,file]=createRevisedStudyFixture(folder);
+% Mimic the revised input filename and deliberately pin the other polar proxy.
+demFile=fullfile(folder,"Synthetic_Lunar_DEM_CLPS_Revised.mat");
+copyfile(db.meta.demSource,demFile);
+db.meta.demSource=demFile;
+database=db; save(file,"database","-v7.3");
+[~,report]=derivePaperDomains(db);
+sites=db.config.domainComparison.sites;
+other=sites.SiteId(sites.Role=="south_pole_option" & sites.SiteId~=report.selectedSiteId);
+near=sites.SiteId(sites.Role=="anchor" & abs(mod(sites.LongitudeDeg+180,360)-180)<=90);
+far=sites.SiteId(sites.Role=="anchor" & abs(mod(sites.LongitudeDeg+180,360)-180)>90);
+if other=="POLE_SCHRODINGER"
+    pinned=[near(1);other;near(2)];
+else
+    pinned=[near(1);far(1);other];
+end
+config=paperStudyConfiguration(file,fullfile(folder,"revised"));
+config.globalNetworkSizes=[]; config.optimizers=["GA","PSO","ABC","SURROGATE"];
+config.neighborhoodSiteIds=pinned;
+config.objectiveBackend="cpu"; config.validateOnly=true;
+study=runRevisedPaperStudy(config);
+verifyEqual(testCase,study.plannedRuns,200);
+verifyEqual(testCase,study.casePlan.Domain,["clps_fixed";repmat("clps",4,1)]);
+verifyEqual(testCase,study.casePlan.Optimizer,["SEQUENTIAL";"GA";"PSO";"ABC";"SURROGATE"]);
+verifyEqual(testCase,sort(study.neighborhoodAnchors.SiteId),sort(pinned));
+verifyEqual(testCase,study.config.ekf.demFile,string(demFile));
+verifyFalse(testCase,isfolder(config.outputDirectory));
+end
 function testBenchmarkIsReproducibleAndRestoresRng(testCase)
 folder=string(tempname); mkdir(folder); testCase.addTeardown(@()rmdir(folder,'s'));
 [db,~]=createRevisedStudyFixture(folder); [views,~]=derivePaperDomains(db);

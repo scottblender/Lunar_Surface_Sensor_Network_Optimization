@@ -7,5 +7,12 @@ assert(strlength(requestFile)>0 && isfile(requestFile),"paperStudy:RequestFile",
 request=jsondecode(fileread(requestFile));
 config=paperStudyConfiguration(string(request.databaseFile),string(request.outputDirectory));
 config.validateOnly=request.validateOnly;
+if isfield(request,"originalAnchorsFile")
+    % A revised DEM comparison uses the original three CLPS centers only.
+    anchors=readtable(string(request.originalAnchorsFile),"TextType","string");
+    config.neighborhoodSiteIds=anchors.SiteId;
+    config.globalNetworkSizes=[];
+    config.optimizers=["GA","PSO","ABC","SURROGATE"];
+end
 study=runRevisedPaperStudy(config);
 fprintf("\nFinal study status: %s\n",study.status);

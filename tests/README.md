@@ -12,6 +12,11 @@ ABC selection, noisy EKFs and PNG/PDF exports exercise the real pipeline with
 small settings. The fixture's small grid/population/arc/budgets do not validate
 production scientific conclusions. Temporary products are cleaned up.
 
+The revised CLPS-only plan regression verifies the pinned original centers,
+revised DEM path and all four solver cases. Run the PowerShell launcher routing and
+failure test independently with `./tests/batch/testClpsRevisedDemLauncher.ps1`
+(no MATLAB required).
+
 GA/PSO/SURROGATE tests require Global Optimization Toolbox; parallel ABC uses
 Parallel Computing Toolbox when available. Workflow graphics use boxchart and
 exportgraphics. Full database construction uses Optimization Toolbox for IOD.

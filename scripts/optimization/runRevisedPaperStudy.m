@@ -29,7 +29,10 @@ for field=["resume","validateOnly","useParallel"]
 end
 validateattributes(config.populationSize,{'numeric'},{'scalar','integer','>=',2,'finite'});
 validateattributes(config.baseSeed,{'numeric'},{'scalar','integer','nonnegative','finite'});
-validateattributes(config.globalNetworkSizes,{'numeric'},{'vector','integer','positive','finite'});
+% An empty global size list runs only the fixed and neighborhood CLPS cases.
+if ~isempty(config.globalNetworkSizes)
+    validateattributes(config.globalNetworkSizes,{'numeric'},{'vector','integer','positive','finite'});
+end
 validateattributes(config.monteCarloSamples,{'numeric'},{'scalar','integer','positive','finite'});
 validateattributes(config.numberOfRuns,{'numeric'},{'scalar','integer','positive','finite'});
 validateattributes(config.functionEvaluationBudget,{'numeric'},{'scalar','integer','positive','finite'});
@@ -47,9 +50,23 @@ config.masterDatabaseFile=canonicalPath(config.masterDatabaseFile);
 config.outputDirectory=canonicalPath(config.outputDirectory);
 assert(isfile(config.masterDatabaseFile),"runRevisedPaperStudy:Database","Build the paper_shared master database first.");
 saved=load(config.masterDatabaseFile,"database"); master=saved.database;
-[views,polarSelection]=derivePaperDomains(master);
+% A comparison can pin the original three centers, including its polar proxy.
+pinnedSites=strings(0,1);
+if isfield(config,"neighborhoodSiteIds")
+    pinnedSites=string(config.neighborhoodSiteIds(:));
+    assert(numel(pinnedSites)==3 && numel(unique(pinnedSites))==3, ...
+        "runRevisedPaperStudy:Anchors","Supply three distinct original CLPS SiteIds.");
+end
+[views,polarSelection]=derivePaperDomains(master,pinnedSites);
+if ~isempty(pinnedSites)
+    [found,columns]=ismember(pinnedSites,polarSelection.activeSites.SiteId);
+    assert(all(found),"runRevisedPaperStudy:Anchors","Original CLPS SiteIds are missing.");
+    membership=views.global.config.domainComparison.anchorMembership(:,columns);
+    views.clps_fixed=optimization.createPaperDomainView(master, ...
+        polarSelection.anchorMasterIds(columns),"clps_fixed",membership,polarSelection.activeSites(columns,:));
+end
 sizes=unique(config.globalNetworkSizes(:).',"stable");
-assert(max(sizes)<=views.global.meta.numberOfCandidates,"runRevisedPaperStudy:Size","Global network exceeds candidate count.");
+assert(all(sizes<=views.global.meta.numberOfCandidates),"runRevisedPaperStudy:Size","Global network exceeds candidate count.");
 demFile=string(master.meta.demSource);
 if isfield(config.ekf,"demFile") && strlength(string(config.ekf.demFile))>0, demFile=string(config.ekf.demFile); end
 assert(isfile(demFile),"runRevisedPaperStudy:Dem","Post-processing requires the master DEM or an explicit EKF DEM.");
