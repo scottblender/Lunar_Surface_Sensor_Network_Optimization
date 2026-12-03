@@ -225,6 +225,19 @@ verifyEqual(testCase,optimization.loadChunkedCandidateData(revised,other,"filter
 verifyEqual(testCase,load(originalChunk),before);
 verifyEqual(testCase,buildRevisedClpsDatabase(source,demFile,anchors,out), ...
     string(java.io.File(char(out)).getCanonicalPath()));
+% When PCT is available, exercise the actual worker implementation and
+% verify identical physics and source preservation. The small fixture has
+% one affected chunk, so the worker count is capped at one here.
+if ~isempty(ver('parallel')) && license('test','Distrib_Computing_Toolbox') && isempty(gcp('nocreate'))
+    parallelOut=fullfile(folder,"parallel","optimization_database.mat");
+    buildRevisedClpsDatabase(source,demFile,anchors,parallelOut,false,true,2);
+    parallel=load(parallelOut,"database"); parallel=parallel.database;
+    verifyEqual(testCase,parallel.candidates.sensorElevationsKm,revised.candidates.sensorElevationsKm);
+    verifyEqual(testCase,optimization.loadChunkedCandidateData(parallel,(1:n).',"filteredAvailability"), ...
+        optimization.loadChunkedCandidateData(revised,(1:n).',"filteredAvailability"));
+    verifyEqual(testCase,load(originalChunk),before);
+    verifyTrue(testCase,isempty(gcp('nocreate')));
+end
 end
 function testBenchmarkIsReproducibleAndRestoresRng(testCase)
 folder=string(tempname); mkdir(folder); testCase.addTeardown(@()rmdir(folder,'s'));

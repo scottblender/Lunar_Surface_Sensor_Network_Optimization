@@ -1,4 +1,4 @@
-function outputFile = buildRevisedClpsDatabase(sourceFile,demFile,anchors,outputFile,preflightOnly)
+function outputFile = buildRevisedClpsDatabase(sourceFile,demFile,anchors,outputFile,preflightOnly,useParallel,maxWorkers)
 % BUILDREVISEDCLPSDATABASE - Copy-on-write terrain update of an existing paper master.
 % Preserve physical candidate IDs, frozen population/prior and untouched chunks.
 arguments
@@ -7,6 +7,8 @@ arguments
     anchors table
     outputFile (1,1) string
     preflightOnly (1,1) logical = false
+    useParallel (1,1) logical = false
+    maxWorkers (1,1) double {mustBeInteger,mustBePositive,mustBeFinite} = 2
 end
 sourceFile=canonical(sourceFile); demFile=canonical(demFile); outputFile=canonical(outputFile);
 assert(sourceFile~=outputFile,"revisedClps:Output","Choose a separate revised manifest.");
@@ -41,6 +43,10 @@ demReport=digitalElevationModel.checkDemCompatibility(model,lat(ids),lon(ids), .
     struct("candidateSpacingKm",c.candidates.spacingKm,"moonRadiusKm",radius, ...
     "terrainRangeKm",c.terrain.maximumRangeKm,"terrainRangeStepKm",c.terrain.rangeStepKm, ...
     "azimuthStepRad",c.terrain.horizonAzimuthStepRad));
+if useParallel
+    assert(~isempty(ver('parallel')),"revisedClps:Toolbox","Parallel Computing Toolbox is required.");
+end
+fprintf("Revised chunk updates: parallel=%d, max workers=%d.\n",useParallel,maxWorkers);
 if preflightOnly, return; end
 
 % Guard resume against changes to the base manifest, source DEM or selected centers.
@@ -72,44 +78,60 @@ chunks=database.visibility.candidateChunks;
 affectedChunks=unique(double(database.candidates.chunkIndex(ids)));
 times=database.tracking.times(:);
 [earth,sun]=optimization.selectEphemerides(database,times);
-for k=affectedChunks(:).'
+context=struct("terrain",c.terrain,"moon",c.moon,"visibility",c.visibility, ...
+    "azimuths",database.terrain.horizonAzimuthsRad,"times",times, ...
+    "states",database.tracking.referenceStateHistories,"earth",earth,"sun",sun, ...
+    "hasPrefilter",isfield(database.candidates,"prefilter"));
+if context.hasPrefilter
+    context.truthTimes=database.truth.times(:);
+    context.truthStates=database.truth.stateHistories;
+    [context.truthEarth,context.truthSun]=optimization.selectEphemerides(database,context.truthTimes);
+end
+tasks=cell(numel(affectedChunks),1); results=cell(size(tasks));
+for j=1:numel(affectedChunks)
+    k=affectedChunks(j);
     selected=ids(database.candidates.chunkIndex(ids)==k);
-    local=double(database.candidates.chunkLocalIndex(selected));
-    original=double(database.candidates.originalChunkLocalIndex(selected));
-    [az,horizon,~,elevation]=digitalElevationModel.buildMaximumTerrainHorizonDatabase( ...
-        lat(selected),lon(selected),dem,c.terrain.maximumRangeKm,c.terrain.rangeStepKm, ...
-        c.terrain.horizonAzimuthStepRad,radius);
-    assert(isequal(az,database.terrain.horizonAzimuthsRad),"revisedClps:Azimuth","Original terrain azimuth grid differs.");
-    availability=visibility(times,database.tracking.referenceStateHistories,earth,sun);
-    source=string(chunks(k).filePath);
-    destination=fullfile(folder,sprintf("revised_chunk_%04d.mat",k));
-    assert(canonical(source)~=canonical(destination),"revisedClps:Output","Cannot overwrite source chunk.");
-    [ok,message]=copyfile(source,destination,"f");
-    assert(ok,"revisedClps:Copy","Cannot copy source chunk: %s",message);
-    data=load(destination,"filteredAvailability","maximumTerrainElevationRad","sensorElevationsKm");
-    filteredAvailability=data.filteredAvailability; filteredAvailability(local,:,:)=availability;
-    maximumTerrainElevationRad=data.maximumTerrainElevationRad; maximumTerrainElevationRad(original,:)=horizon;
-    sensorElevationsKm=data.sensorElevationsKm; sensorElevationsKm(original)=elevation;
-    save(destination,"filteredAvailability","maximumTerrainElevationRad","sensorElevationsKm","-append");
-    database.candidates.sensorElevationsKm(selected)=elevation;
+    tasks{j}=struct("chunk",k,"ids",selected,"lat",lat(selected),"lon",lon(selected), ...
+        "local",double(database.candidates.chunkLocalIndex(selected)), ...
+        "original",double(database.candidates.originalChunkLocalIndex(selected)), ...
+        "source",string(chunks(k).filePath), ...
+        "destination",fullfile(folder,sprintf("revised_chunk_%04d.mat",k)));
+end
+% Each worker owns a different destination chunk. Only the client merges
+% compact candidate summaries into the global manifest.
+poolCleanup=[]; %#ok<NASGU>
+if useParallel
+    workers=min(maxWorkers,numel(tasks));
+    pool=gcp('nocreate');
+    if isempty(pool)
+        pool=parpool('Processes',workers);
+        poolCleanup=onCleanup(@()delete(pool));
+    else
+        assert(~isa(pool,'parallel.ThreadPool') && pool.NumWorkers<=maxWorkers, ...
+            "revisedClps:Pool","Use a process pool within the requested worker limit.");
+    end
+    parfor (j=1:numel(tasks),workers)
+        results{j}=updateOneChunk(tasks{j},dem,context);
+    end
+else
+    for j=1:numel(tasks)
+        results{j}=updateOneChunk(tasks{j},dem,context);
+    end
+end
+% Release the worker copies of the DEM before the GPU optimization starts.
+clear poolCleanup
+for j=1:numel(tasks)
+    task=tasks{j}; result=results{j}; selected=task.ids;
+    database.candidates.sensorElevationsKm(selected)=result.elevation;
     if isfield(database.visibility,"summary")
-        database.visibility.summary.acceptedByCandidateObject(selected,:)=reshape(sum(availability,2),numel(selected),[]);
+        database.visibility.summary.acceptedByCandidateObject(selected,:)=result.acceptedCounts;
     end
-    if isfield(database.candidates,"prefilter")
-        [truthEarth,truthSun]=optimization.selectEphemerides(database,database.truth.times(:));
-        [truthAvailability,geometric]=visibility(database.truth.times(:),database.truth.stateHistories,truthEarth,truthSun);
-        filteredCountsByObject=reshape(sum(truthAvailability,2),numel(selected),[]);
-        geometricCountsByObject=reshape(sum(geometric,2),numel(selected),[]);
+    if context.hasPrefilter
         originalIds=database.candidates.originalIndices(selected);
-        database.candidates.prefilter.filteredCountsByObject(originalIds,:)=filteredCountsByObject;
-        database.candidates.prefilter.geometricCountsByObject(originalIds,:)=geometricCountsByObject;
-        savedCounts=load(destination,"filteredCountsByObject","geometricCountsByObject");
-        savedCounts.filteredCountsByObject(original,:)=filteredCountsByObject;
-        savedCounts.geometricCountsByObject(original,:)=geometricCountsByObject;
-        save(destination,"-struct","savedCounts","-append");
+        database.candidates.prefilter.filteredCountsByObject(originalIds,:)=result.filteredCounts;
+        database.candidates.prefilter.geometricCountsByObject(originalIds,:)=result.geometricCounts;
     end
-    chunks(k).filePath=string(destination);
-    fprintf("Updated chunk %d: %d candidates (original chunk preserved).\n",k,numel(selected));
+    chunks(task.chunk).filePath=string(task.destination);
 end
 database.visibility.candidateChunks=chunks;
 database.terrain.candidateChunks=chunks;
@@ -129,9 +151,38 @@ save(temporary,"database","-v7.3");
 assert(ok,"revisedClps:Save","Cannot commit revised manifest: %s",message);
 fprintf("Saved revised CLPS manifest: %s\n",outputFile);
 
-    function [accepted,geometric] = visibility(t,states,e,s)
+end
+
+function result=updateOneChunk(task,dem,c)
+radius=c.moon.radiusKm;
+[az,horizon,~,elevation]=digitalElevationModel.buildMaximumTerrainHorizonDatabase( ...
+    task.lat,task.lon,dem,c.terrain.maximumRangeKm,c.terrain.rangeStepKm, ...
+    c.terrain.horizonAzimuthStepRad,radius);
+assert(isequal(az,c.azimuths),"revisedClps:Azimuth","Original terrain azimuth grid differs.");
+availability=visibility(c.times,c.states,c.earth,c.sun);
+assert(canonical(task.source)~=canonical(task.destination),"revisedClps:Output","Cannot overwrite source chunk.");
+[ok,message]=copyfile(task.source,task.destination,"f");
+assert(ok,"revisedClps:Copy","Cannot copy source chunk: %s",message);
+data=load(task.destination,"filteredAvailability","maximumTerrainElevationRad","sensorElevationsKm");
+filteredAvailability=data.filteredAvailability; filteredAvailability(task.local,:,:)=availability;
+maximumTerrainElevationRad=data.maximumTerrainElevationRad; maximumTerrainElevationRad(task.original,:)=horizon;
+sensorElevationsKm=data.sensorElevationsKm; sensorElevationsKm(task.original)=elevation;
+save(task.destination,"filteredAvailability","maximumTerrainElevationRad","sensorElevationsKm","-append");
+result=struct("elevation",elevation,"acceptedCounts",reshape(sum(availability,2),numel(task.ids),[]));
+if c.hasPrefilter
+    [truthAvailability,geometric]=visibility(c.truthTimes,c.truthStates,c.truthEarth,c.truthSun);
+    result.filteredCounts=reshape(sum(truthAvailability,2),numel(task.ids),[]);
+    result.geometricCounts=reshape(sum(geometric,2),numel(task.ids),[]);
+    savedCounts=load(task.destination,"filteredCountsByObject","geometricCountsByObject");
+    savedCounts.filteredCountsByObject(task.original,:)=result.filteredCounts;
+    savedCounts.geometricCountsByObject(task.original,:)=result.geometricCounts;
+    save(task.destination,"-struct","savedCounts","-append");
+end
+fprintf("Updated chunk %d: %d candidates (original chunk preserved).\n",task.chunk,numel(task.ids));
+
+    function [accepted,geometric]=visibility(t,states,e,s)
         [accepted,geometric]=optimization.buildFilteredVisibilityMasks(t,states, ...
-            lat(selected),lon(selected),dem,az,horizon,e,s,c.visibility.minimumElevationRad, ...
+            task.lat,task.lon,dem,az,horizon,e,s,c.visibility.minimumElevationRad, ...
             c.terrain.horizonMarginRad,c.visibility.earthRadiusKm,c.visibility.sunRadiusKm, ...
             c.visibility.sunMinimumAngularSeparationRad,radius,c.moon.theta0Rad, ...
             2*pi/c.moon.siderealPeriodSeconds,c.visibility.earthMinimumAngularSeparationRad);

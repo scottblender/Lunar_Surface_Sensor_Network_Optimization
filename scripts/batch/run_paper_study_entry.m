@@ -12,7 +12,8 @@ if isfield(request,"originalAnchorsFile")
     anchors=readtable(string(request.originalAnchorsFile),"TextType","string");
     if isfield(request,"revisedDemFile")
         config.masterDatabaseFile=buildRevisedClpsDatabase(string(request.databaseFile), ...
-            string(request.revisedDemFile),anchors,string(request.revisedDatabaseFile),request.validateOnly);
+            string(request.revisedDemFile),anchors,string(request.revisedDatabaseFile),request.validateOnly, ...
+            request.useParallel,request.maxWorkers);
         if request.validateOnly
             fprintf("Revised CLPS DEM preflight complete.\n");
             fprintf("Planned cases: clps_revised_n3_ga, clps_revised_n3_pso, clps_revised_n3_abc, clps_revised_n3_surrogate.\n");

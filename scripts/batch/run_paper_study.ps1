@@ -11,7 +11,9 @@ param(
     [switch]$ValidateOnly,
     [string]$OriginalAnchorsFile = '',
     [string]$RevisedDemFile = '',
-    [string]$RevisedDatabaseFile = ''
+    [string]$RevisedDatabaseFile = '',
+    [switch]$UseParallel,
+    [ValidateRange(1,10000)][int]$MaxWorkers = 2
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -61,6 +63,8 @@ try {
         }
         $request.revisedDemFile = Resolve-RepoPath $RevisedDemFile
         $request.revisedDatabaseFile = Resolve-RepoPath $RevisedDatabaseFile
+        $request.useParallel = $UseParallel.IsPresent
+        $request.maxWorkers = $MaxWorkers
         if (!(Test-Path -LiteralPath $request.revisedDemFile -PathType Leaf)) {
             throw "DEM not found: $($request.revisedDemFile)"
         }

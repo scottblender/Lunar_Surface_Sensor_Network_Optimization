@@ -196,7 +196,16 @@ Override paths by name if needed (repository-relative or absolute):
 ```
 
 Use `-PreflightOnly` to validate the revised DEM and indexed footprint without writing a revised database or optimizing,
-or `-MatlabExe` to specify a different MATLAB executable.
+or `-MatlabExe` to specify a different MATLAB executable. For a bounded
+parallel terrain and visibility update (requires Parallel Computing Toolbox):
+
+```powershell
+./scripts/batch/run_clps_revised_dem.ps1 -UseParallel -MaxWorkers 2
+```
+
+Each process updates a different copy-on-write chunk. The launcher closes
+the pool it creates before GPU optimization. Leave `-UseParallel` off for
+serial updates, or reduce the worker count if system RAM is limited.
 The original study's saved outputs remain readable, but its resume guard
 rejects source changes just as before. Do not resume the original campaign
 under the revised source if you need its exact original implementation.

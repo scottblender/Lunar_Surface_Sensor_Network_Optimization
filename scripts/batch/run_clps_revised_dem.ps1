@@ -7,7 +7,9 @@ param(
     [string]$OutputDirectory = 'results/paper_study_global_25_100_no_surrogate',
     [string]$OriginalAnchorsFile = 'results/paper_study_global_25_100_no_surrogate/clps_neighborhood_anchors.csv',
     [string]$MatlabExe = 'matlab',
-    [switch]$PreflightOnly
+    [switch]$PreflightOnly,
+    [switch]$UseParallel,
+    [ValidateRange(1,10000)][int]$MaxWorkers = 2
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -28,4 +30,5 @@ if (!(Test-Path -LiteralPath $anchorsPath -PathType Leaf)) { throw "Original CLP
     -DatabaseFile (Join-Path $dbRoot 'paper_shared/optimization_database.mat') `
     -RevisedDatabaseFile (Join-Path $dbRoot 'clps_revised/optimization_database.mat') `
     -RevisedDemFile $demPath -OutputDirectory $outPath -MatlabExe $MatlabExe `
-    -OriginalAnchorsFile $anchorsPath -ValidateOnly:$PreflightOnly
+    -OriginalAnchorsFile $anchorsPath -ValidateOnly:$PreflightOnly `
+    -UseParallel:$UseParallel -MaxWorkers $MaxWorkers
