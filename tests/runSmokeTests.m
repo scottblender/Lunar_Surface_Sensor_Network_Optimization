@@ -6,6 +6,7 @@ addpath(projectRoot);
 setupProject;
 testFiles = [
     "tests/setup/testAnalysisUtilities.m"
+    "tests/database/testClpsDemElevations.m"
     "tests/optimization/testOptimizers.m"
     "tests/optimization/testBatchedInformationObjective.m"
     "tests/optimization/testGaLocationPlots.m"

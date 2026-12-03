@@ -30,3 +30,9 @@ real-database optimizer/shared-pool checks and is excluded from smoke testing.
 Historical fixed FE settings in tests are regression fixtures, not convergence
 findings. Refinement and old manuscript plotting suites remain in archive/tests.
 Use explicit runners rather than recursive discovery across the repository.
+
+Run the local-data CLPS elevation diagnostic in MATLAB with
+`addpath("tests/database"); report=checkRevisedClpsDem;`. It reports changes
+inside the three original 100-km search disks and displays one maximized figure
+per site, with PNGs and a summary CSV in `results/clps_dem_comparison`. The
+data-free `testClpsDemElevations.m` regression is included in the smoke suite.
