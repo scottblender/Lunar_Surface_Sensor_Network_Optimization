@@ -5,7 +5,9 @@ requestFile=string(getenv("LUNAR_PAPER_STUDY_REQUEST"));
 assert(strlength(requestFile)>0 && isfile(requestFile),"paperStudy:RequestFile", ...
     "Set LUNAR_PAPER_STUDY_REQUEST to an existing JSON request file.");
 request=jsondecode(fileread(requestFile));
-config=paperStudyConfiguration(string(request.databaseFile),string(request.outputDirectory));
+expectedDemFile="";
+if isfield(request,"expectedDemFile"), expectedDemFile=string(request.expectedDemFile); end
+config=paperStudyConfiguration(string(request.databaseFile),string(request.outputDirectory),expectedDemFile);
 config.validateOnly=request.validateOnly;
 if isfield(request,"originalAnchorsFile")
     % A revised DEM comparison uses the original three CLPS centers only.

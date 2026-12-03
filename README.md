@@ -304,3 +304,44 @@ The polar plot uses a common synthetic grayscale backdrop and distinguishes
 all final run locations from the best network for each terrain.
 The plots use short scenario labels, consistent fonts and shared paired
 terrain scales; use the manuscript's captions and source-product citations.
+
+## Globally revised DEM: complete paper study
+
+For a DEM revised across the entire lunar surface, place
+`Synthetic_Lunar_DEM_Revised.mat` in `data/` and run:
+
+```powershell
+./scripts/batch/run_full_revised_dem.ps1 -PreflightOnly -UseParallel -MaxWorkers 2
+./scripts/batch/run_full_revised_dem.ps1 -UseParallel -MaxWorkers 2
+```
+
+This uses the full-domain builder, not the local CLPS copy-on-write updater.
+It computes candidate elevations, terrain horizons and observation gates for
+every candidate using the new DEM, and writes an independent shared master
+and views under `results/paper_domains_full_revised`. It then runs the
+ordinary paper campaign using that explicitly identified master, GPU
+on-demand Jacobians, GA/PSO/ABC, the fixed-site sequential reference, the
+three-observer 100-km CLPS searches and global sizes 3, 5, 7, 10, 25 and 100.
+The 21 stochastic cases use 50 seeds each, 18,000 requested FE per run.
+The study and its checkpoints are saved separately in
+`results/paper_study_full_revised`.
+
+Use `-DatabaseOnly` to stop after database construction. Repeat the full
+command with the same builder parameters and output roots to resume. The
+builder retains its existing immutable-input and completion guards.
+For a stand-alone full-case plan after database construction:
+
+```powershell
+./scripts/batch/run_paper_study.ps1 -ValidateOnly `
+  -DatabaseFile results/paper_domains_full_revised/paper_shared/optimization_database.mat `
+  -ExpectedDemFile data/Synthetic_Lunar_DEM_Revised.mat `
+  -OutputDirectory results/paper_study_full_revised
+```
+
+The new full build uses the same population seed and default search settings as
+the original workflow, but recalibrates the terrain-screened IOD prior and
+reselects the polar proxy and sequential CLPS centers on the new terrain.
+Thus it is an end-to-end study rerun, not a strict fixed-prior/fixed-anchor
+terrain-only sensitivity experiment. Native DEM sampling and 15-km observer
+candidate spacing remain distinct; interpolation alone cannot restore terrain
+information. The original and local-revision outputs remain unchanged.

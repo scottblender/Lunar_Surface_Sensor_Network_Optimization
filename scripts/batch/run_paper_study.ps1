@@ -8,6 +8,7 @@ param(
     [string]$DatabaseFile = '',
     [string]$OutputDirectory = 'results/paper_study_global_25_100_no_surrogate',
     [string]$MatlabExe = 'matlab',
+    [string]$ExpectedDemFile = '',
     [switch]$ValidateOnly,
     [string]$OriginalAnchorsFile = '',
     [string]$RevisedDemFile = '',
@@ -52,6 +53,12 @@ try {
         databaseFile = $dbPath
         outputDirectory = $outputPath
         validateOnly = $ValidateOnly.IsPresent
+    }
+    if ($ExpectedDemFile) {
+        $request.expectedDemFile = Resolve-RepoPath $ExpectedDemFile
+        if (!(Test-Path -LiteralPath $request.expectedDemFile -PathType Leaf)) {
+            throw "Expected DEM not found: $($request.expectedDemFile)"
+        }
     }
     if ($OriginalAnchorsFile) {
         $anchorsPath = Resolve-RepoPath $OriginalAnchorsFile

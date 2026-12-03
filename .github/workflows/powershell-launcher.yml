@@ -4,20 +4,26 @@ on:
     paths:
       - 'scripts/batch/run_ga_convergence.ps1'
       - 'scripts/batch/run_clps_revised_dem.ps1'
+      - 'scripts/batch/run_full_revised_dem.ps1'
+      - 'scripts/batch/build_domain_databases.ps1'
       - 'scripts/batch/run_paper_study.ps1'
       - 'scripts/batch/run_paper_study_entry.m'
       - 'tests/batch/testGaLauncher.ps1'
       - 'tests/batch/testClpsRevisedDemLauncher.ps1'
+      - 'tests/batch/testFullRevisedDemLauncher.ps1'
       - '.github/workflows/powershell-launcher.yml'
   push:
     branches: [main]
     paths:
       - 'scripts/batch/run_ga_convergence.ps1'
       - 'scripts/batch/run_clps_revised_dem.ps1'
+      - 'scripts/batch/run_full_revised_dem.ps1'
+      - 'scripts/batch/build_domain_databases.ps1'
       - 'scripts/batch/run_paper_study.ps1'
       - 'scripts/batch/run_paper_study_entry.m'
       - 'tests/batch/testGaLauncher.ps1'
       - 'tests/batch/testClpsRevisedDemLauncher.ps1'
+      - 'tests/batch/testFullRevisedDemLauncher.ps1'
       - '.github/workflows/powershell-launcher.yml'
 jobs:
   windows-powershell:
@@ -31,3 +37,4 @@ jobs:
           if ($PSVersionTable.PSVersion.Major -ne 5) { throw 'Expected Windows PowerShell 5.1.' }
           & ./tests/batch/testGaLauncher.ps1
           & ./tests/batch/testClpsRevisedDemLauncher.ps1
+          & ./tests/batch/testFullRevisedDemLauncher.ps1

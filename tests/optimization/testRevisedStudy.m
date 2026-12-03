@@ -115,6 +115,42 @@ verifyEqual(testCase,study.casePlan.NetworkSize(5:22),repelem([3;5;7;10;25;100],
 verifyEqual(testCase,study.casePlan.Optimizer(5:22),repmat(["GA";"PSO";"ABC"],6,1));
 verifyFalse(testCase,isfolder(config.outputDirectory));
 end
+function testFullRevisionDemProvenanceAndCaseMatrix(testCase)
+folder=string(tempname); mkdir(folder); testCase.addTeardown(@()rmdir(folder,'s'));
+[database,originalFile]=createRevisedStudyFixture(folder,[600;1200;1800],500);
+revisedDem=fullfile(folder,"Synthetic_Lunar_DEM_Revised.mat");
+DEM=griddedInterpolant({linspace(-pi/2,pi/2,25).',linspace(0,2*pi,49).'}, ...
+    0.125*ones(25,49),"linear","none");
+save(revisedDem,"DEM");
+out=fullfile(folder,"full_revised_study");
+verifyError(testCase,@()paperStudyConfiguration(originalFile,out,revisedDem),"paperStudy:DemMismatch");
+% The new database records globally changed elevations rather than merely
+% renaming the original DEM. Check the on-demand Jacobians at a non-CLPS site.
+original=database;
+[dem,~]=digitalElevationModel.loadTriaxialLunarDem(revisedDem);
+database.candidates.sensorElevationsKm=dem(database.candidates.latitudesRad(:),database.candidates.longitudesRad(:));
+database.meta.demSource=revisedDem; database.config.demSource=revisedDem;
+revisedFile=fullfile(folder,"full_revised_master.mat");
+database.config.outputFile=revisedFile;
+save(revisedFile,"database","-v7.3");
+[views,~]=derivePaperDomains(original);
+outside=find(~any(views.global.config.domainComparison.anchorMembership,2),1);
+verifyNotEmpty(testCase,outside);
+verifyEqual(testCase,database.candidates.sensorElevationsKm(outside),0.125,'AbsTol',1e-12);
+delta=optimization.computeSelectedJacobians(database,outside)-optimization.computeSelectedJacobians(original,outside);
+verifyGreaterThan(testCase,norm(delta(:)),0);
+config=paperStudyConfiguration(revisedFile,out,revisedDem);
+config.objectiveBackend="cpu"; config.validateOnly=true;
+study=runRevisedPaperStudy(config);
+verifyEqual(testCase,study.status,"validated");
+verifyEqual(testCase,study.plannedRuns,1050);
+verifyEqual(testCase,height(study.casePlan),22);
+verifyEqual(testCase,study.casePlan.Domain,["clps_fixed";repmat("clps",3,1);repmat("global",18,1)]);
+verifyEqual(testCase,study.casePlan.Optimizer,["SEQUENTIAL";repmat(["GA";"PSO";"ABC"],7,1)]);
+verifyEqual(testCase,study.casePlan.NetworkSize,[3;repelem([3;3;5;7;10;25;100],3)]);
+verifyEqual(testCase,study.config.ekf.demFile,string(java.io.File(char(revisedDem)).getCanonicalPath()));
+verifyFalse(testCase,isfolder(out));
+end
 function testClpsOnlyRevisedDemPlan(testCase)
 folder=string(tempname); mkdir(folder); testCase.addTeardown(@()rmdir(folder,'s'));
 [db,file]=createRevisedStudyFixture(folder);
