@@ -155,6 +155,8 @@ out=fullfile(folder,"original_study"); mkdir(out);
 study=struct("status","original"); save(fullfile(out,"study.mat"),"study");
 writelines("original summary",fullfile(out,"study_summary.csv"));
 writelines("original anchors",fullfile(out,"clps_neighborhood_anchors.csv"));
+originalSummary=fileread(fullfile(out,"study_summary.csv"));
+originalAnchors=fileread(fullfile(out,"clps_neighborhood_anchors.csv"));
 mkdir(fullfile(out,"clps_n3_abc")); mkdir(fullfile(out,"clps_fixed_n3")); mkdir(fullfile(out,"global_n3_abc"));
 listing=dir(out); before=sort(string({listing.name}));
 config=paperStudyConfiguration(file,out);
@@ -170,8 +172,8 @@ verifyEqual(testCase,revised.cases{1}.name,"clps_revised_n3_abc");
 verifyTrue(testCase,isempty(revised.sequentialStages));
 original=load(fullfile(out,"study.mat"),"study");
 verifyEqual(testCase,original.study,study);
-verifyEqual(testCase,readlines(fullfile(out,"study_summary.csv")),"original summary");
-verifyEqual(testCase,readlines(fullfile(out,"clps_neighborhood_anchors.csv")),"original anchors");
+verifyEqual(testCase,fileread(fullfile(out,"study_summary.csv")),originalSummary);
+verifyEqual(testCase,fileread(fullfile(out,"clps_neighborhood_anchors.csv")),originalAnchors);
 listing=dir(out); actual=setdiff(string({listing.name}),before);
 expected=["clps_revised_n3_abc","clps_revised_study.mat","clps_revised_case_plan.csv", ...
     "clps_revised_neighborhood_anchors.csv","clps_revised_study_summary.csv", ...

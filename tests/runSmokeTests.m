@@ -12,6 +12,7 @@ testFiles = [
     "tests/optimization/testGaLocationPlots.m"
     "tests/optimization/testPaperWorkflow.m"
     "tests/optimization/testRevisedStudy.m"
+    "tests/optimization/testClpsTerrainManuscript.m"
     "tests/optimization/testGaConvergenceStudy.m"
     "tests/models/testScientificModels.m"
 
