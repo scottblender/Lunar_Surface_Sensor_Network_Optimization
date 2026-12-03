@@ -57,7 +57,15 @@ verifyEqual(testCase,original.status,"complete"); verifyEqual(testCase,revised.s
 originalCheckpoint=filereadBytes(fullfile(out,"study.mat"));
 revisedCheckpoint=filereadBytes(fullfile(out,"clps_revised_study.mat"));
 assets=fullfile(folder,"assets");
-report=postprocessClpsTerrainManuscript(out,assets);
+mkdir(assets);
+writelines("old export",fullfile(assets,"optimizer_statistics.csv"));
+writelines("old export",fullfile(assets,"selected_network_cross_scores.tex"));
+writelines("preserve me",fullfile(assets,"unrelated.txt"));
+originalNote=fileread(fullfile(assets,"unrelated.txt"));
+report=postprocessClpsTerrainManuscript(out,assets,ClearGenerated=true);
+verifyEqual(testCase,fileread(fullfile(assets,"unrelated.txt")),originalNote);
+verifyFalse(testCase,isfile(fullfile(assets,"optimizer_statistics.csv")));
+verifyFalse(testCase,isfile(fullfile(assets,"selected_network_cross_scores.tex")));
 verifyEqual(testCase,filereadBytes(fullfile(out,"study.mat")),originalCheckpoint);
 verifyEqual(testCase,filereadBytes(fullfile(out,"clps_revised_study.mat")),revisedCheckpoint);
 
@@ -94,23 +102,36 @@ for terrain=["Synthetic","Reference"]
         verifyEqual(testCase,sum(r.Percent),100,'AbsTol',1e-10);
     end
 end
-changedScreen=readtable(fullfile(assets,"rso_accepted_changes.csv"));
+changedScreen=readtable(report.workbook,"Sheet","RSOAcceptedChanges");
 verifyEqual(testCase,changedScreen.DeltaPercentagePoints, ...
     100*(changedScreen.Gained-changedScreen.Lost)/(3*numel(times)),'AbsTol',1e-10);
-% Re-open real exported images and confirm they have substantial dimensions.
-for name=["dem_comparison","rso_measurement_screening","optimizer_convergence","horizon_profiles"]
-    png=imfinfo(fullfile(assets,name+".png"));
-    verifyGreaterThan(testCase,png.Width,1000); verifyGreaterThan(testCase,png.Height,500);
-    bytes=filereadBytes(fullfile(assets,name+".pdf"));
-    verifyEqual(testCase,char(bytes(1:4).'),'%PDF');
+% Re-open actual EPS exports and verify their bounding boxes and content.
+for name=["dem_comparison","rso_measurement_screening","optimizer_convergence","horizon_profiles","observer_location_comparison"]
+    bytes=filereadBytes(fullfile(assets,name+".eps"));
+    verifyEqual(testCase,char(bytes(1:4).'),'%!PS');
+    verifyGreaterThan(testCase,numel(bytes),1000);
+    header=char(bytes(1:min(4096,numel(bytes))).');
+    bounds=regexp(header,'%%BoundingBox:\s*(-?\d+)\s+(-?\d+)\s+(-?\d+)\s+(-?\d+)','tokens','once');
+    verifyNotEmpty(testCase,bounds);
+    if ~isempty(bounds)
+        box=str2double(bounds);
+        verifyGreaterThan(testCase,box(3:4)-box(1:2),[100 100]);
+    end
 end
-% Confirm numerical tables can be consumed by the manuscript.
-csv=readtable(fullfile(assets,"selected_network_cross_scores.csv"),"TextType","string");
-verifyEqual(testCase,csv.SyntheticOnReference,cross.SyntheticOnReference,'AbsTol',1e-10);
-tex=fileread(fullfile(assets,"optimizer_statistics.tex"));
+% Read the combined workbook table instead of checking source strings.
+combined=readtable(report.workbook,"Sheet","OptimizerPerformance","TextType","string");
+verifyEqual(testCase,height(combined),6);
+verifyEqual(testCase,combined.Best,report.combinedPerformance.Best,'AbsTol',1e-10);
+verifyEqual(testCase,combined.PositionRMSE_m,report.combinedPerformance.PositionRMSE_m,'AbsTol',1e-10);
+tex=fileread(fullfile(assets,"optimizer_tracking_performance.tex"));
 verifyTrue(testCase,contains(tex,"Synthetic & GA"));
 verifyTrue(testCase,contains(tex,"Reference & ABC"));
-verifyEqual(testCase,numel(strfind(tex,char([92 92]))),height(stats)+1);
+lines=splitlines(string(tex));
+verifyEqual(testCase,nnz(endsWith(strtrim(lines),string(char([92 92])))),height(stats)+1);
+listing=dir(assets); names=string({listing(~[listing.isdir]).name});
+verifyTrue(testCase,all(endsWith(names,[".xlsx",".tex",".eps",".txt"])));
+verifyFalse(testCase,isfile(fullfile(assets,"selected_network_placement.tex")));
+
 end
 
 function bytes=filereadBytes(file)

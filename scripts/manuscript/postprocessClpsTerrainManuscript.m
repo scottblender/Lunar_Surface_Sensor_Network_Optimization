@@ -1,9 +1,10 @@
-function report=postprocessClpsTerrainManuscript(studyDirectory,outputDirectory)
+function report=postprocessClpsTerrainManuscript(studyDirectory,outputDirectory,options)
 % POSTPROCESSCLPSTERRAINMANUSCRIPT - Publication assets for the paired CLPS DEM study.
 % Reads finished campaigns only; no optimization, EKF reruns or database writes.
 arguments
     studyDirectory (1,1) string = "results/paper_study_global_25_100_no_surrogate"
     outputDirectory (1,1) string = ""
+    options.ClearGenerated (1,1) logical = false
 end
 if outputDirectory=="", outputDirectory=fullfile(studyDirectory,"clps_manuscript"); end
 old=load(fullfile(studyDirectory,"study.mat"),"study"); old=old.study;
@@ -11,7 +12,7 @@ new=load(fullfile(studyDirectory,"clps_revised_study.mat"),"study"); new=new.stu
 assert(old.status=="complete" && new.status=="complete","clpsPaper:Incomplete","Finish both studies first.");
 solvers=["GA","PSO","ABC"]; terrain=["Synthetic","Reference"];
 studies={old,new}; db=cell(1,2); dem=cell(1,2); model=cell(1,2);
-cases=cell(2,3); selections=cell(2,3); runs=cell(2,3);
+cases=cell(2,3); selections=cell(2,3); runs=cell(2,3); runLocations=cell(2,3);
 anchors=old.neighborhoodAnchors;
 assert(height(anchors)==3 && isequal(sort(string(anchors.SiteId)),sort(string(new.neighborhoodAnchors.SiteId))), ...
     "clpsPaper:Anchors","Both studies must use the same three anchor sites.");
@@ -47,6 +48,8 @@ assert(isequaln(db{1}.candidates.latitudesRad,db{2}.candidates.latitudesRad) && 
     isequaln(db{1}.config.terrain,db{2}.config.terrain), ...
     "clpsPaper:FrozenInputs","Candidate coordinates, tracking, prior or visibility settings differ.");
 if ~isfolder(outputDirectory), mkdir(outputDirectory); end
+if options.ClearGenerated, clearGeneratedAssets(outputDirectory); end
+workbook=fullfile(outputDirectory,"clps_manuscript.xlsx");
 style=publicationPlotStyle();
 colors=[style.blueColor;style.orangeColor;style.greenColor];
 budget=old.config.functionEvaluationBudget;
@@ -62,10 +65,19 @@ for d=1:2
             median(r.runtimeSeconds),min(r.comparisonFE),max(r.comparisonFE), ...
             'VariableNames',{'Terrain','Optimizer','Best','Median','Q1','Q3','IQR','MedianRuntimeS','MinFE','MaxFE'})]; %#ok<AGROW>
         history=nan(numel(fe),height(r));
+        local=load(fullfile(studyDirectory,cases{d,p}.name,"domain_manifest.mat"),"database");
+        local=local.database.candidates;
+        locations=zeros(3*height(r),2);
         for j=1:height(r)
             file=fullfile(studyDirectory,cases{d,p}.name,sprintf("seed_%d",r.seed(j)),"checkpoint.mat");
             saved=load(file,"record"); record=saved.record;
             assert(record.seed==r.seed(j) && record.requestedFE==budget,"clpsPaper:History","History seed/budget mismatch.");
+            ids=double(record.ids(:));
+            if numel(ids)~=3 || any(ids<1 | ids>numel(local.latitudesRad) | ids~=fix(ids))
+                error("clpsPaper:Locations","Invalid saved candidate IDs in %s.",file);
+            end
+            lat=local.latitudesRad(ids); lon=local.longitudesRad(ids);
+            locations((j-1)*3+(1:3),:)=[rad2deg(lat(:)),mod(rad2deg(lon(:)),360)];
             f=record.history.fe(:); y=record.history.bestJ(:);
             assert(numel(f)==numel(y) && all(diff(f)>0) && ...
                 abs(y(end)-r.objective(j))<=1e-8*max(1,abs(r.objective(j))),"clpsPaper:History","Invalid incumbent history.");
@@ -76,25 +88,27 @@ for d=1:2
                 end
             end
         end
+        runLocations{d,p}=locations;
         q=prctile(history,[25 50 75],2);
         convergence=[convergence;table(repmat(terrain(d),numel(fe),1),repmat(solvers(p),numel(fe),1),fe, ...
             q(:,1),q(:,2),q(:,3),sum(isfinite(history),2), ...
             'VariableNames',{'Terrain','Optimizer','FE','Q1','Median','Q3','FeasibleRuns'})]; %#ok<AGROW>
         c=cases{d,p};
         performance=[performance;table(terrain(d),solvers(p),c.objective,c.coverageScore, ...
-            1000*c.meanRmsPositionErrorKm,1000*c.meanRmsVelocityErrorKmS, ...
-            1000*c.meanPositionThreeSigmaKm,1000*c.meanVelocityThreeSigmaKmS, ...
-            'VariableNames',{'Terrain','Optimizer','Objective','Coverage','PositionRMSE_m','VelocityRMSE_mps', ...
-            'Position3Sigma_m','Velocity3Sigma_mps'})]; %#ok<AGROW>
+            1000*c.meanRmsPositionErrorKm,1e6*c.meanRmsVelocityErrorKmS, ...
+            1000*c.meanPositionThreeSigmaKm,1e6*c.meanVelocityThreeSigmaKmS, ...
+            'VariableNames',{'Terrain','Optimizer','Objective','Coverage','PositionRMSE_m','VelocityRMSE_mmps', ...
+            'Position3Sigma_m','Velocity3Sigma_mmps'})]; %#ok<AGROW>
     end
 end
-writetable(optimizerStats,fullfile(outputDirectory,"optimizer_statistics.csv"));
-writetable(convergence,fullfile(outputDirectory,"optimizer_convergence.csv"));
-writetable(performance,fullfile(outputDirectory,"tracking_performance.csv"));
-writeLatex(outputDirectory,"optimizer_statistics",["Terrain","Solver","Best","Median","IQR"], ...
-    [optimizerStats.Terrain,optimizerStats.Optimizer,fmt(optimizerStats.Best),fmt(optimizerStats.Median),fmt(optimizerStats.IQR)],"llrrr");
-writeLatex(outputDirectory,"tracking_performance",["Terrain","Solver","Coverage","Pos. RMSE (m)","Vel. RMSE (m/s)"], ...
-    [performance.Terrain,performance.Optimizer,fmt(performance.Coverage),fmt(performance.PositionRMSE_m),fmt(performance.VelocityRMSE_mps)],"llrrr");
+% One combined manuscript table and a workbook sheet retaining the full precision.
+combined=join(optimizerStats,performance,"Keys",["Terrain","Optimizer"]);
+writeSheet(workbook,"OptimizerPerformance",combined);
+writeSheet(workbook,"Convergence",convergence);
+writeLatex(outputDirectory,"optimizer_tracking_performance", ...
+    ["Terrain","Solver","Best","Median","IQR","Coverage","\shortstack{Pos. RMSE\\(m)}","\shortstack{Vel. RMSE\\(mm/s)}"], ...
+    [combined.Terrain,combined.Optimizer,fmt(combined.Best),fmt(combined.Median),fmt(combined.IQR), ...
+    fmt(combined.Coverage),fmt(combined.PositionRMSE_m),fmt(combined.VelocityRMSE_mmps)],"llrrrrrr");
 plotConvergence(convergence,terrain,solvers,colors,old.config.numberOfRuns,outputDirectory);
 % Select the lowest-cost solver deterministically in each terrain (GA, PSO, ABC tie order).
 best=zeros(1,2);
@@ -102,10 +116,10 @@ for d=1:2, [~,best(d)]=min(cellfun(@(c)c.objective,cases(d,:))); end
 representative={selections{1,best(1)},selections{2,best(2)}};
 fprintf("Matched screening network: original %s; reference map network: %s.\n",solvers(best(1)),solvers(best(2)));
 terrainStats=plotDem(dem,anchors,representative,terrain,outputDirectory);
-writetable(terrainStats,fullfile(outputDirectory,"terrain_elevation_statistics.csv"));
+writeSheet(workbook,"TerrainElevation",terrainStats);
 writeLatex(outputDirectory,"terrain_elevation_statistics",["Site","Mean change (m)","RMS change (m)","Max. change (m)"], ...
     [terrainStats.SiteId,fmt(terrainStats.MeanDifferenceM),fmt(terrainStats.RmsDifferenceM),fmt(terrainStats.MaxAbsDifferenceM)],"lrrr");
-writetable(anchors,fullfile(outputDirectory,"clps_anchors.csv"));
+writeSheet(workbook,"Anchors",anchors);
 demMetadata=table(terrain(:),[string(model{1}.sourceFile);string(model{2}.sourceFile)], ...
     [model{1}.rawRasterSize(1);model{2}.rawRasterSize(1)], ...
     [model{1}.rawRasterSize(2);model{2}.rawRasterSize(2)], ...
@@ -113,7 +127,7 @@ demMetadata=table(terrain(:),[string(model{1}.sourceFile);string(model{2}.source
     [model{1}.longitudeSpacingDeg;model{2}.longitudeSpacingDeg], ...
     [string(model{1}.workflowRepresentation);string(model{2}.workflowRepresentation)], ...
     'VariableNames',{'Terrain','SourceFile','Rows','Columns','LatitudeStepDeg','LongitudeStepDeg','WorkflowRepresentation'});
-writetable(demMetadata,fullfile(outputDirectory,"dem_metadata.csv"));
+writeSheet(workbook,"DEMMetadata",demMetadata);
 writeLatex(outputDirectory,"clps_anchors",["Site","Latitude (deg)","East longitude (deg)","Radius (km)"], ...
     [string(anchors.SiteId),fmt(anchors.LatitudeDeg),fmt(anchors.LongitudeDeg),repmat("100",3,1)],"lrrr");
 c=db{1}.config; abcLimit=20; if isfield(old.config,"abcLimit"), abcLimit=old.config.abcLimit; end
@@ -128,10 +142,10 @@ protocol=["Network size","3";"Search radius (km)","100";"Candidate spacing (km)"
     "Synthetic lat. grid step (deg)",string(model{1}.latitudeSpacingDeg); ...
     "Reference lat. grid step (deg)",string(model{2}.latitudeSpacingDeg)];
 writeLatex(outputDirectory,"study_protocol",["Parameter","Value"],protocol,"lr");
-writetable(array2table(protocol,'VariableNames',{'Parameter','Value'}),fullfile(outputDirectory,"study_protocol.csv"));
-[screening,horizons]=matchedScreening(db,dem,representative{1},terrain,outputDirectory);
-writetable(screening,fullfile(outputDirectory,"rso_measurement_screening.csv"));
-writetable(horizons,fullfile(outputDirectory,"horizon_profiles.csv"));
+writeSheet(workbook,"StudyProtocol",array2table(protocol,'VariableNames',{'Parameter','Value'}));
+[screening,horizons]=matchedScreening(db,dem,representative{1},terrain,outputDirectory,workbook);
+writeSheet(workbook,"RSOScreening",screening);
+writeSheet(workbook,"HorizonProfiles",horizons);
 horizonSummary=table();
 for candidate=representative{1}.MasterCandidateId(:).'
     a=horizons(horizons.MasterCandidateId==candidate & horizons.Terrain=="Synthetic",:);
@@ -141,7 +155,7 @@ for candidate=representative{1}.MasterCandidateId(:).'
     horizonSummary=[horizonSummary;table(candidate,mean(dz),sqrt(mean(dz.^2)),max(abs(dz)), ...
         'VariableNames',{'MasterCandidateId','MeanChangeDeg','RmsChangeDeg','MaxAbsChangeDeg'})]; %#ok<AGROW>
 end
-writetable(horizonSummary,fullfile(outputDirectory,"horizon_statistics.csv"));
+writeSheet(workbook,"HorizonStatistics",horizonSummary);
 writeLatex(outputDirectory,"horizon_statistics",["Candidate ID","Mean (deg)","RMS (deg)","Max. abs. (deg)"], ...
     [string(horizonSummary.MasterCandidateId),fmt(horizonSummary.MeanChangeDeg),fmt(horizonSummary.RmsChangeDeg), ...
     fmt(horizonSummary.MaxAbsChangeDeg)],"rrrr");
@@ -174,16 +188,12 @@ for p=1:3
         a.LatitudeDeg,a.LongitudeDeg,b.LatitudeDeg,b.LongitudeDeg,shift, ...
         'VariableNames',{'Optimizer','SiteId','OriginalId','RevisedId','OriginalLat','OriginalLon','RevisedLat','RevisedLon','ShiftKm'})]; %#ok<AGROW>
 end
-writetable(cross,fullfile(outputDirectory,"selected_network_cross_scores.csv"));
-writetable(placement,fullfile(outputDirectory,"selected_network_placement.csv"));
-writeLatex(outputDirectory,"selected_network_cross_scores",["Solver","Syn. on syn.","Syn. on ref.","Ref. on syn.","Ref. on ref.","Max. shift (km)"], ...
-    [cross.Optimizer,fmt(cross.SyntheticOnSynthetic),fmt(cross.SyntheticOnReference),fmt(cross.ReferenceOnSynthetic), ...
-    fmt(cross.ReferenceOnReference),fmt(cross.MaxShiftKm)],"lrrrrr");
-writeLatex(outputDirectory,"selected_network_placement",["Solver","Site","Original ID","Revised ID","Shift (km)"], ...
-    [placement.Optimizer,placement.SiteId,string(placement.OriginalId),string(placement.RevisedId),fmt(placement.ShiftKm)],"llrrr");
+% Cross-evaluation remains an in-memory diagnostic, not a manuscript table.
+plotLocations(dem{1},runLocations,selections,solvers,terrain,outputDirectory);
 report=struct("outputDirectory",outputDirectory,"optimizerStatistics",optimizerStats,"crossScores",cross, ...
-    "terrainStatistics",terrainStats,"screening",screening,"placement",placement);
-disp(cross);
+    "terrainStatistics",terrainStats,"screening",screening,"placement",placement, ...
+    "combinedPerformance",combined,"workbook",workbook);
+disp(combined(:,["Terrain","Optimizer","Best","Median","IQR","Coverage","PositionRMSE_m","VelocityRMSE_mmps"]));
 fprintf("Manuscript assets written to %s.\n",outputDirectory);
 end
 
@@ -193,8 +203,8 @@ tracking.measurementJacobianChunks=reference.measurementJacobianChunks;
 end
 
 function plotConvergence(data,terrain,solvers,colors,numberOfRuns,out)
-fig=paperFigure(6.5,3.0); cleanup=onCleanup(@()close(fig)); %#ok<NASGU>
-layout=tiledlayout(fig,1,2,"TileSpacing","compact","Padding","compact");
+fig=paperFigure(7.0,3.5); cleanup=onCleanup(@()close(fig)); %#ok<NASGU>
+layout=tiledlayout(fig,1,2,"TileSpacing","loose","Padding","loose");
 complete=data.FeasibleRuns==numberOfRuns & isfinite(data.Q1) & isfinite(data.Q3);
 assert(any(complete),"clpsPaper:Convergence","No common feasible FE checkpoints.");
 limits=[min(data.Q1(complete)) max(data.Q3(complete))];
@@ -211,21 +221,23 @@ for d=1:2
         for segment=1:numel(starts)
             i=starts(segment):stops(segment);
             fill(ax,[r.FE(i);flipud(r.FE(i))],[q1(i);flipud(q3(i))], ...
-                colors(p,:),"FaceAlpha",0.14,"EdgeColor","none","HandleVisibility","off");
+                0.86+0.14*colors(p,:),"EdgeColor","none","HandleVisibility","off");
         end
         handles(p)=plot(ax,r.FE,med,"Color",colors(p,:),"LineWidth",1.25,"LineStyle",lineStyle(p));
     end
-    title(ax,terrain(d),"FontWeight","normal"); xlabel(ax,"Function evaluations"); ylabel(ax,"Negative information gain");
+    uistack(handles,"top");
+    title(ax,terrain(d),"FontWeight","normal");
     ylim(ax,limits+0.025*diff(limits)*[-1 1]);
     styleAxes(ax);
 end
+xlabel(layout,"Function evaluations"); ylabel(layout,"Negative information gain");
 lg=legend(handles,solvers,"Orientation","horizontal","Box","off"); lg.Layout.Tile="south";
-exportPaper(fig,out,"optimizer_convergence",false);
+exportPaper(fig,out,"optimizer_convergence");
 end
 
 function T=plotDem(dem,anchors,selected,terrain,out)
-fig=paperFigure(6.5,7.3); cleanup=onCleanup(@()close(fig)); %#ok<NASGU>
-layout=tiledlayout(fig,3,2,"TileSpacing","compact","Padding","compact");
+fig=paperFigure(7.0,8.0); cleanup=onCleanup(@()close(fig)); %#ok<NASGU>
+layout=tiledlayout(fig,3,2,"TileSpacing","loose","Padding","loose");
 x=-100:0.25:100; [X,Y]=meshgrid(x); inside=hypot(X,Y)<=100;
 T=table();
 for k=1:height(anchors)
@@ -251,10 +263,11 @@ for k=1:height(anchors)
         end
         colormap(ax,parula(256)); clim(ax,limits); cb=colorbar(ax); cb.Label.String="Elevation (km)";
         title(ax,string(anchors.SiteId(k))+" | "+terrain(d),"FontWeight","normal");
-        xlabel(ax,"East (km)"); ylabel(ax,"North (km)"); styleAxes(ax);
+        styleAxes(ax);
     end
 end
-exportPaper(fig,out,"dem_comparison",true);
+xlabel(layout,"East (km)"); ylabel(layout,"North (km)");
+exportPaper(fig,out,"dem_comparison");
 end
 
 function [east,north]=projectLocal(lat,lon,lat0,lon0)
@@ -265,7 +278,7 @@ bearing=atan2(sin(dlon).*cos(lat),cos(lat0).*sin(lat)-sin(lat0).*cos(lat).*cos(d
 east=radius.*sin(bearing); north=radius.*cos(bearing);
 end
 
-function [T,H]=matchedScreening(db,dem,network,terrain,out)
+function [T,H]=matchedScreening(db,dem,network,terrain,out,workbook)
 ids=network.MasterCandidateId(:); n=numel(ids); T=table(); H=table();
 counts=cell(1,2); accepted=cell(1,2); horizon=cell(1,2);
 categories=["Below elevation mask","Terrain","Earth only","Sun only","Earth and Sun","Accepted"];
@@ -307,33 +320,33 @@ gain=reshape(sum(~accepted{1} & accepted{2},[1 2]),no,1);
 loss=reshape(sum(accepted{1} & ~accepted{2},[1 2]),no,1);
 changes=table(rso,names,100*counts{1}(:,6)/total,100*counts{2}(:,6)/total,100*(gain-loss)/total,gain,loss, ...
     'VariableNames',{'RSO','Name','SyntheticPercent','ReferencePercent','DeltaPercentagePoints','Gained','Lost'});
-writetable(changes,fullfile(out,"rso_accepted_changes.csv"));
+writeSheet(workbook,"RSOAcceptedChanges",changes);
 writeLatex(out,"rso_accepted_changes",["RSO","Synthetic (\%)","Reference (\%)","Change (pp)","Gained","Lost"], ...
     [string(rso),fmt(changes.SyntheticPercent),fmt(changes.ReferencePercent),fmt(changes.DeltaPercentagePoints),string(gain),string(loss)],"rrrrrr");
-fig=paperFigure(6.5,4.5); cleanup=onCleanup(@()close(fig)); %#ok<NASGU>
-layout=tiledlayout(fig,2,1,"TileSpacing","compact","Padding","compact");
+fig=paperFigure(7.0,5.0); cleanup=onCleanup(@()close(fig)); %#ok<NASGU>
+layout=tiledlayout(fig,2,1,"TileSpacing","loose","Padding","loose");
 palette=[.72 .72 .72;.55 .37 .23;.16 .40 .70;.92 .58 .14;.55 .28 .61;.15 .58 .38];
 for d=1:2
     ax=nexttile(layout); bars=bar(ax,rso,100*counts{d}/total,"stacked","BarWidth",.84);
     for j=1:6, bars(j).FaceColor=palette(j,:); bars(j).EdgeColor="none"; end
-    ylim(ax,[0 100]); xlim(ax,[.5 no+.5]); xticks(ax,rso); ylabel(ax,"Opportunities (%)");
+    ylim(ax,[0 100]); xlim(ax,[.5 no+.5]); xticks(ax,rso);
     title(ax,terrain(d),"FontWeight","normal"); styleAxes(ax);
 end
-xlabel(ax,"RSO index"); lg=legend(bars,categories,"Orientation","horizontal","NumColumns",3,"Box","off");
+xlabel(layout,"RSO index"); ylabel(layout,"Opportunities (%)"); lg=legend(bars,categories,"Orientation","horizontal","NumColumns",3,"Box","off");
 lg.Layout.Tile="south";
-exportPaper(fig,out,"rso_measurement_screening",false);
+exportPaper(fig,out,"rso_measurement_screening");
 clear cleanup
-fig=paperFigure(6.5,5.1); cleanup=onCleanup(@()close(fig)); %#ok<NASGU>
-layout=tiledlayout(fig,3,1,"TileSpacing","compact","Padding","compact");
+fig=paperFigure(7.0,5.8); cleanup=onCleanup(@()close(fig)); %#ok<NASGU>
+layout=tiledlayout(fig,3,1,"TileSpacing","loose","Padding","loose");
 for j=1:n
     ax=nexttile(layout); hold(ax,"on");
     a=plot(ax,rad2deg(az),rad2deg(horizon{1}(j,:)),"Color",[.1 .35 .62],"LineWidth",1.0);
     b=plot(ax,rad2deg(az),rad2deg(horizon{2}(j,:)),"--","Color",[.82 .32 .08],"LineWidth",1.0);
-    xlim(ax,[0 360]); xticks(ax,0:60:360); ylabel(ax,"Horizon (deg)"); title(ax,"Candidate "+string(ids(j)),"FontWeight","normal");
+    xlim(ax,[0 360]); xticks(ax,0:60:360); title(ax,"Candidate "+string(ids(j)),"FontWeight","normal");
     styleAxes(ax);
 end
-xlabel(ax,"Azimuth (deg)"); lg=legend([a b],terrain,"Orientation","horizontal","Box","off"); lg.Layout.Tile="south";
-exportPaper(fig,out,"horizon_profiles",false);
+xlabel(layout,"Azimuth (deg)"); ylabel(layout,"Horizon (deg)"); lg=legend([a b],terrain,"Orientation","horizontal","Box","off"); lg.Layout.Tile="south";
+exportPaper(fig,out,"horizon_profiles");
 end
 
 function fig=paperFigure(w,h)
@@ -343,15 +356,82 @@ function styleAxes(ax)
 style=publicationPlotStyle();
 set(ax,"FontName",style.fontName,"FontSize",9,"LineWidth",.65,"TickDir","out","Box","on","Layer","top");
 end
-function exportPaper(fig,out,name,raster)
+function exportPaper(fig,out,name)
 set(findall(fig,"-property","FontName"),"FontName","Arial");
 drawnow;
-if raster
-    exportgraphics(fig,fullfile(out,name+".pdf"),"ContentType","image","Resolution",450);
-else
-    exportgraphics(fig,fullfile(out,name+".pdf"),"ContentType","vector");
+setappdata(fig,"ManuscriptTypographyFinalized",true);
+fig.Units="inches"; dimensions=fig.Position(3:4);
+exportManuscriptFigure(fig,fullfile(out,name+".eps"),dimensions(1),dimensions(2));
 end
-exportgraphics(fig,fullfile(out,name+".png"),"Resolution",450);
+
+function writeSheet(workbook,sheet,T)
+writetable(T,workbook,"Sheet",sheet,"WriteMode","overwritesheet");
+end
+
+function clearGeneratedAssets(out)
+% Delete only files owned by this postprocessor (including its legacy exports).
+% Never recursively delete a supplied directory or any study/database files.
+stems=["dem_comparison","rso_measurement_screening","optimizer_convergence","horizon_profiles", ...
+    "observer_location_comparison","clps_manuscript","optimizer_tracking_performance", ...
+    "optimizer_statistics","tracking_performance","terrain_elevation_statistics","clps_anchors", ...
+    "dem_metadata","study_protocol","horizon_statistics","rso_accepted_changes", ...
+    "selected_network_cross_scores","selected_network_placement"];
+for stem=stems
+    for extension=[".csv",".xlsx",".tex",".eps",".pdf",".png"]
+        file=fullfile(out,stem+extension);
+        if isfile(file), delete(file); end
+    end
+end
+end
+
+function plotLocations(dem,runLocations,selections,solvers,terrain,out)
+% Common grayscale polar backdrop for both terrain cases. Mark all saved
+% run locations lightly, and the best network in each terrain prominently.
+style=publicationPlotStyle(); style.axisFontSize=8;
+fig=paperFigure(7.0,8.2); cleanup=onCleanup(@()close(fig)); %#ok<NASGU>
+layout=tiledlayout(fig,3,2,"TileSpacing","loose","Padding","loose");
+colors=[.09 .36 .68;.79 .28 .12]; pale=.65+.35*colors;
+markers=["o","^"]; handles=gobjects(4,1);
+for p=1:3
+    for h=1:2
+        north=h==2; hemisphere="south"; edges=-90:10:0;
+        if north, hemisphere="north"; edges=0:10:90; end
+        ax=nexttile(layout); hold(ax,"on");
+        plotPolarSelectionMap(ax,zeros(9,12),edges,0:30:360,dem,style,hemisphere);
+        % The latitude ring labels can obscure selected sites. Keep rings,
+        % but place only longitude labels outside the lunar disk.
+        labels=findall(ax,"Type","text");
+        for label=labels.'
+            if endsWith(string(label.String),["N","S"]), delete(label); end
+        end
+        xlim(ax,[-1.24 1.24]); ylim(ax,[-1.24 1.24]);
+        for d=1:2
+            [x,y]=projectPolar(runLocations{d,p},north);
+            handles(d)=scatter3(ax,x,y,4*ones(size(x)),9,pale(d,:),markers(d), ...
+                "filled","MarkerEdgeColor","none");
+        end
+        for d=1:2
+            selection=selections{d,p};
+            [x,y]=projectPolar([selection.LatitudeDeg selection.LongitudeDeg],north);
+            % Different sizes/open symbols reveal coincident best locations.
+            markerSize=55; if d==1, markerSize=85; end
+            handles(d+2)=scatter3(ax,x,y,(5+d)*ones(size(x)),markerSize,colors(d,:),markers(d), ...
+                "MarkerFaceColor","none","LineWidth",1.4);
+        end
+        title(ax,solvers(p)+" | "+hemisphere, ...
+            "FontSize",10,"FontWeight","normal");
+    end
+end
+lg=legend(handles,[terrain(1)+" runs",terrain(2)+" runs",terrain(1)+" best",terrain(2)+" best"], ...
+    "Orientation","horizontal","NumColumns",2,"FontSize",9,"Box","off");
+lg.Layout.Tile="south";
+exportPaper(fig,out,"observer_location_comparison");
+end
+
+function [x,y]=projectPolar(locations,north)
+keep=(locations(:,1)>=0)==north;
+radius=(90-abs(locations(keep,1)))/90;
+x=radius.*sind(locations(keep,2)); y=radius.*cosd(locations(keep,2));
 end
 function s=lineStyle(i)
 styles=["-","--",":"]; s=styles(i);

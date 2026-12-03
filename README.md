@@ -273,11 +273,23 @@ report = postprocessClpsTerrainManuscript;
 
 Outputs are in `results/paper_study_global_25_100_no_surrogate/clps_manuscript`.
 The analysis reads the two saved studies and indexed databases without rerunning
-an optimizer or modifying study outputs. It exports PDF/450-dpi PNG versions
-of `dem_comparison`, `rso_measurement_screening`, `optimizer_convergence`, and
-`horizon_profiles`, plus CSV and booktabs LaTeX fragments for anchors, study
-settings, terrain/horizon differences, RSO accepted fractions, run statistics,
-tracking performance, cross-scored networks and placement shifts.
+an optimizer or modifying study outputs. It exports EPS figures for `dem_comparison`, `rso_measurement_screening`,
+`optimizer_convergence`, `horizon_profiles` and `observer_location_comparison`.
+All numerical data are in `clps_manuscript.xlsx`, with booktabs LaTeX table
+fragments for the manuscript. Optimizer and tracking statistics share
+`optimizer_tracking_performance.tex`; the polar observer-location plot
+replaces the separate cross-score and placement tables. The internal report
+still provides the cross-score and displacement diagnostics.
+
+To remove previously generated manuscript files (including the older CSV,
+PDF and PNG exports) before regeneration, use:
+
+```matlab
+report = postprocessClpsTerrainManuscript(ClearGenerated=true);
+```
+
+This deletes only recognized manuscript asset filenames, not the output
+directory itself, study checkpoints, databases, or unrelated files.
 
 The screening network is the lowest-cost original three-observer network
 (ties in GA/PSO/ABC order), evaluated at identical sites, nominal trajectories
@@ -288,5 +300,7 @@ terrain, then celestial order. The convergence plots show median and IQR at
 common FE counts only when every paired run has a feasible incumbent at that
 count. Cross-scoring uses stable physical candidate IDs, and shifts are matched
 by assigned CLPS anchor. Costs are joint network costs, not per-site costs.
+The polar plot uses a common synthetic grayscale backdrop and distinguishes
+all final run locations from the best network for each terrain.
 The plots use short scenario labels, consistent fonts and shared paired
 terrain scales; use the manuscript's captions and source-product citations.
