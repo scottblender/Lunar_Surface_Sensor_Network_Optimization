@@ -13,7 +13,9 @@ small settings. The fixture's small grid/population/arc/budgets do not validate
 production scientific conclusions. Temporary products are cleaned up.
 
 The revised CLPS-only plan regression verifies the pinned original centers,
-revised DEM path and all four solver cases. Run the PowerShell launcher routing and
+revised DEM path and all four solver cases. A second regression verifies that
+copy-on-write terrain updates preserve global candidate IDs, frozen priors and
+unchanged original chunk data. Run the PowerShell launcher routing and
 failure test independently with `./tests/batch/testClpsRevisedDemLauncher.ps1`
 (no MATLAB required).
 

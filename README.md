@@ -159,15 +159,20 @@ Place `Synthetic_Lunar_DEM_CLPS_Revised.mat` in `data/` and run from PowerShell
 
 The launcher reads the original study's `clps_neighborhood_anchors.csv` and
 holds those three SiteIds fixed, including the original polar proxy if used.
-It rebuilds the shared physical database with the revised DEM and the same
-15-km candidate grid, 100-km disks, frozen population seed and production
-physics. The DEM must be a workflow-compatible global raster/interpolant;
-the global master is required for the existing random-network comparison
-and EKF post-processing, even though no global optimizer cases are run.
+It indexes the existing `results/paper_domains_parallel_v1/paper_shared`
+master without rebuilding it. The same candidate IDs, coordinates, frozen
+population, prior and tracking histories are retained. Only candidates inside
+the 100-km revised disks or whose existing terrain-horizon search footprint
+can intersect them are recomputed. On-demand Jacobians use updated elevations.
+The revised DEM must be a workflow-compatible global raster/interpolant
+with changes confined to the selected disks. The existing global benchmark
+uses the revised affected candidates and the untouched original candidates.
 
-The default database and study roots are `results/paper_domains_clps_revised`
-and `results/paper_study_clps_revised`. They do not overwrite the original
-study. The case plan contains the fixed-center reference and GA, PSO, ABC
+The revised manifest and copy-on-write affected chunks are saved in
+`results/paper_domains_parallel_v1/clps_revised`. All other chunks remain
+referenced from the original master. Study output is saved separately in
+`results/paper_study_clps_revised`. Neither the original database nor the
+original study is overwritten. The case plan contains the fixed-center reference and GA, PSO, ABC
 and SURROGATE neighborhood searches (50 seeds each, 18,000 requested FE,
 GPU objective). SURROGATE is additional to the original three-solver study.
 Compare matching CLPS rows of `study_summary.csv` and the per-case
@@ -180,12 +185,12 @@ Override paths by name if needed (repository-relative or absolute):
 ```powershell
 ./scripts/batch/run_clps_revised_dem.ps1 `
   -DemFile data/Synthetic_Lunar_DEM_CLPS_Revised.mat `
-  -DatabaseRoot results/paper_domains_clps_revised `
+  -DatabaseRoot results/paper_domains_parallel_v1 `
   -OutputDirectory results/paper_study_clps_revised `
   -OriginalAnchorsFile results/paper_study_global_25_100_no_surrogate/clps_neighborhood_anchors.csv
 ```
 
-Use `-PreflightOnly` to validate the revised DEM without building or optimizing,
+Use `-PreflightOnly` to validate the revised DEM and indexed footprint without writing a revised database or optimizing,
 or `-MatlabExe` to specify a different MATLAB executable.
 The original study's saved outputs remain readable, but its resume guard
 rejects source changes just as before. Do not resume the original campaign

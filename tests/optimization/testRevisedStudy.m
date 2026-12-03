@@ -145,6 +145,50 @@ verifyEqual(testCase,sort(study.neighborhoodAnchors.SiteId),sort(pinned));
 verifyEqual(testCase,study.config.ekf.demFile,string(demFile));
 verifyFalse(testCase,isfolder(config.outputDirectory));
 end
+function testRevisedClpsReusesGlobalCandidateIds(testCase)
+folder=string(tempname); mkdir(folder); testCase.addTeardown(@()rmdir(folder,'s'));
+[database,source]=createRevisedStudyFixture(folder);
+database.config.terrain.maximumRangeKm=1;
+database.config.terrain.rangeStepKm=1;
+database.config.terrain.horizonAzimuthStepRad=pi;
+database.terrain.horizonAzimuthsRad=[0;pi;2*pi];
+n=database.meta.numberOfCandidates;
+nt=numel(database.tracking.times);
+database.ephemeris.earthPositionsMci=repmat([384400;0;0],1,nt);
+database.ephemeris.sunPositionsMci=repmat([0;149597870.7;0],1,nt);
+originalChunk=database.visibility.candidateChunks.filePath;
+maximumTerrainElevationRad=zeros(n,3);
+sensorElevationsKm=zeros(n,1);
+save(originalChunk,"maximumTerrainElevationRad","sensorElevationsKm","-append");
+database.terrain.candidateChunks=database.visibility.candidateChunks;
+save(source,"database","-v7.3");
+before=load(originalChunk);
+sites=database.config.domainComparison.sites;
+anchors=sites(ismember(sites.SiteId,["IM3","BGM1","BGM2"]),:);
+DEM=griddedInterpolant({linspace(-pi/2,pi/2,401).',linspace(0,2*pi,801).'}, ...
+    0.1*ones(401,801),"linear","none");
+demFile=fullfile(folder,"Synthetic_Lunar_DEM_CLPS_Revised.mat"); save(demFile,"DEM");
+out=fullfile(folder,"clps_revised","optimization_database.mat");
+buildRevisedClpsDatabase(source,demFile,anchors,out,true);
+verifyFalse(testCase,isfolder(fileparts(out)));
+buildRevisedClpsDatabase(source,demFile,anchors,out);
+revised=load(out,"database"); revised=revised.database;
+ids=revised.meta.revisedClpsIdentity.affectedIds;
+other=setdiff((1:n).',ids);
+verifyNotEmpty(testCase,other);
+verifyEqual(testCase,revised.candidates.latitudesRad,database.candidates.latitudesRad);
+verifyEqual(testCase,revised.candidates.longitudesRad,database.candidates.longitudesRad);
+verifyEqual(testCase,revised.candidates.originalIndices,database.candidates.originalIndices);
+verifyEqual(testCase,revised.prior,database.prior);
+verifyEqual(testCase,revised.tracking.referenceStateHistories,database.tracking.referenceStateHistories);
+verifyEqual(testCase,revised.candidates.sensorElevationsKm(ids),0.1*ones(numel(ids),1),'AbsTol',1e-12);
+verifyEqual(testCase,revised.candidates.sensorElevationsKm(other),database.candidates.sensorElevationsKm(other));
+verifyEqual(testCase,optimization.loadChunkedCandidateData(revised,other,"filteredAvailability"), ...
+    before.filteredAvailability(other,:,:));
+verifyEqual(testCase,load(originalChunk),before);
+verifyEqual(testCase,buildRevisedClpsDatabase(source,demFile,anchors,out), ...
+    string(java.io.File(char(out)).getCanonicalPath()));
+end
 function testBenchmarkIsReproducibleAndRestoresRng(testCase)
 folder=string(tempname); mkdir(folder); testCase.addTeardown(@()rmdir(folder,'s'));
 [db,~]=createRevisedStudyFixture(folder); [views,~]=derivePaperDomains(db);

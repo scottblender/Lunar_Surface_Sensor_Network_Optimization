@@ -1,9 +1,9 @@
 #requires -Version 5.1
-# Rebuild the shared database with the revised DEM, then run only CLPS.
+# Update affected candidates in the existing shared database, then run only CLPS.
 [CmdletBinding()]
 param(
     [string]$DemFile = 'data/Synthetic_Lunar_DEM_CLPS_Revised.mat',
-    [string]$DatabaseRoot = 'results/paper_domains_clps_revised',
+    [string]$DatabaseRoot = 'results/paper_domains_parallel_v1',
     [string]$OutputDirectory = 'results/paper_study_clps_revised',
     [string]$OriginalAnchorsFile = 'results/paper_study_global_25_100_no_surrogate/clps_neighborhood_anchors.csv',
     [string]$MatlabExe = 'matlab',
@@ -23,12 +23,9 @@ $outPath = Resolve-RepoPath $OutputDirectory
 if (!(Test-Path -LiteralPath $demPath -PathType Leaf)) { throw "DEM not found: $demPath" }
 if (!(Test-Path -LiteralPath $anchorsPath -PathType Leaf)) { throw "Original CLPS anchors not found: $anchorsPath" }
 
-# Reuse production database preflight/build, request files, logging and error handling.
-& (Join-Path $PSScriptRoot 'build_domain_databases.ps1') -Domains paper_shared `
-    -DemFile $demPath -OutputRoot $dbRoot -MatlabExe $MatlabExe -PreflightOnly:$PreflightOnly
-if ($PreflightOnly) { return }
-
-# A fresh MATLAB process releases build memory before GPU optimization.
+# Reuse the paper master and write only the revised manifest/chunks beside its views.
 & (Join-Path $PSScriptRoot 'run_paper_study.ps1') `
     -DatabaseFile (Join-Path $dbRoot 'paper_shared/optimization_database.mat') `
-    -OutputDirectory $outPath -MatlabExe $MatlabExe -OriginalAnchorsFile $anchorsPath
+    -RevisedDatabaseFile (Join-Path $dbRoot 'clps_revised/optimization_database.mat') `
+    -RevisedDemFile $demPath -OutputDirectory $outPath -MatlabExe $MatlabExe `
+    -OriginalAnchorsFile $anchorsPath -ValidateOnly:$PreflightOnly

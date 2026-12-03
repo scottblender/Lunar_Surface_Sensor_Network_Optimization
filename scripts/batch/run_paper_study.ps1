@@ -9,7 +9,9 @@ param(
     [string]$OutputDirectory = 'results/paper_study_global_25_100_no_surrogate',
     [string]$MatlabExe = 'matlab',
     [switch]$ValidateOnly,
-    [string]$OriginalAnchorsFile = ''
+    [string]$OriginalAnchorsFile = '',
+    [string]$RevisedDemFile = '',
+    [string]$RevisedDatabaseFile = ''
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -52,6 +54,16 @@ try {
         $anchorsPath = Resolve-RepoPath $OriginalAnchorsFile
         if (!(Test-Path -LiteralPath $anchorsPath -PathType Leaf)) { throw "Original CLPS anchors not found: $anchorsPath" }
         $request.originalAnchorsFile = $anchorsPath
+    }
+    if ($RevisedDemFile -or $RevisedDatabaseFile) {
+        if (!$RevisedDemFile -or !$RevisedDatabaseFile -or !$OriginalAnchorsFile) {
+            throw 'Specify RevisedDemFile, RevisedDatabaseFile and OriginalAnchorsFile together.'
+        }
+        $request.revisedDemFile = Resolve-RepoPath $RevisedDemFile
+        $request.revisedDatabaseFile = Resolve-RepoPath $RevisedDatabaseFile
+        if (!(Test-Path -LiteralPath $request.revisedDemFile -PathType Leaf)) {
+            throw "DEM not found: $($request.revisedDemFile)"
+        }
     }
     [IO.File]::WriteAllText($requestPath, (ConvertTo-Json -InputObject $request), (New-Object Text.UTF8Encoding($false)))
     [Environment]::SetEnvironmentVariable('LUNAR_PAPER_STUDY_REQUEST',$requestPath,'Process')

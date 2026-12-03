@@ -1,17 +1,16 @@
 #requires -Version 5.1
-# Exercise the real launchers with a native executable instead of MATLAB.
+# Exercise the real PowerShell launcher with a native executable instead of MATLAB.
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $testRoot = Join-Path ([IO.Path]::GetTempPath()) ('revised CLPS test ' + [guid]::NewGuid())
 $oldTrace = $env:LUNAR_TEST_TRACE
-$oldMaster = $env:LUNAR_TEST_MASTER
 $oldExit = $env:LUNAR_TEST_EXIT
 try {
     $batch = Join-Path $testRoot 'scripts/batch'
     $trace = Join-Path $testRoot 'trace'
     New-Item -ItemType Directory -Force -Path $batch,$trace | Out-Null
-    foreach ($file in @('run_clps_revised_dem.ps1','build_domain_databases.ps1','run_paper_study.ps1')) {
+    foreach ($file in @('run_clps_revised_dem.ps1','run_paper_study.ps1')) {
         Copy-Item -LiteralPath (Join-Path $repoRoot "scripts/batch/$file") -Destination $batch
     }
     $launcher = Join-Path $batch 'run_clps_revised_dem.ps1'
@@ -20,10 +19,12 @@ try {
     $dbRoot = Join-Path $testRoot 'database root'
     $out = Join-Path $testRoot 'study root'
     $master = Join-Path $dbRoot 'paper_shared/optimization_database.mat'
+    $revised = Join-Path $dbRoot 'clps_revised/optimization_database.mat'
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $master) | Out-Null
+    [IO.File]::WriteAllText($master,'')
     [IO.File]::WriteAllText($dem,'')
     [IO.File]::WriteAllText($anchors,"SiteId`nIM3`nBGM2`nBGM1")
     $env:LUNAR_TEST_TRACE = $trace
-    $env:LUNAR_TEST_MASTER = $master
     $env:LUNAR_TEST_EXIT = '0'
     $fakeMatlab = Join-Path $testRoot 'fake_matlab.exe'
     $source = @'
@@ -33,19 +34,12 @@ public static class FakeMatlab {
     public static int Main(string[] args) {
         int batch = Array.IndexOf(args, "-batch");
         int log = Array.IndexOf(args, "-logfile");
-        if (batch < 0 || log < 0) return 99;
-        bool build = args[batch+1].Contains("run_domain_database_entry");
-        string request = Environment.GetEnvironmentVariable(build ? "LUNAR_DB_REQUEST" : "LUNAR_PAPER_STUDY_REQUEST");
+        if (batch < 0 || log < 0 || !args[batch+1].Contains("run_paper_study_entry")) return 99;
         string trace = Environment.GetEnvironmentVariable("LUNAR_TEST_TRACE");
-        File.Copy(request, Path.Combine(trace, Directory.GetFiles(trace).Length + ".json"));
+        File.Copy(Environment.GetEnvironmentVariable("LUNAR_PAPER_STUDY_REQUEST"),
+            Path.Combine(trace, Directory.GetFiles(trace).Length + ".json"));
         File.WriteAllText(args[log+1], "Mock MATLAB");
-        int code = Int32.Parse(Environment.GetEnvironmentVariable("LUNAR_TEST_EXIT"));
-        if (code == 0 && build && request.EndsWith(".build.request.json")) {
-            string master = Environment.GetEnvironmentVariable("LUNAR_TEST_MASTER");
-            Directory.CreateDirectory(Path.GetDirectoryName(master));
-            File.WriteAllText(master, "");
-        }
-        return code;
+        return Int32.Parse(Environment.GetEnvironmentVariable("LUNAR_TEST_EXIT"));
     }
 }
 '@
@@ -55,38 +49,33 @@ public static class FakeMatlab {
         OriginalAnchorsFile=$anchors; MatlabExe=$fakeMatlab
     }
     & $launcher @parameters
+    & $launcher @parameters -PreflightOnly
     $requests = @(Get-ChildItem -LiteralPath $trace -Filter '*.json' | Sort-Object Name)
-    if ($requests.Count -ne 3) { throw 'Expected preflight, build and study.' }
+    if ($requests.Count -ne 2) { throw 'Expected one MATLAB process per invocation, not a global build.' }
     foreach ($i in @(0,1)) {
         $request = Get-Content -LiteralPath $requests[$i].FullName -Raw | ConvertFrom-Json
-        if ($request.domain -ne 'paper_shared' -or $request.options.demFile -ne $dem -or
-            $request.options.outputRoot -ne $dbRoot -or $request.options.preflightOnly -ne ($i -eq 0)) {
-            throw 'Incorrect database request.'
+        if ($request.databaseFile -ne $master -or $request.revisedDatabaseFile -ne $revised -or
+            $request.revisedDemFile -ne $dem -or $request.outputDirectory -ne $out -or
+            $request.originalAnchorsFile -ne $anchors -or $request.validateOnly -ne ($i -eq 1)) {
+            throw 'Incorrect revised study request.'
         }
     }
-    $request = Get-Content -LiteralPath $requests[2].FullName -Raw | ConvertFrom-Json
-    if ($request.databaseFile -ne $master -or $request.outputDirectory -ne $out -or
-        $request.originalAnchorsFile -ne $anchors) { throw 'Incorrect study request.' }
-
-    & $launcher @parameters -PreflightOnly
-    if (@(Get-ChildItem -LiteralPath $trace).Count -ne 4) { throw 'Preflight started later phases.' }
     $env:LUNAR_TEST_EXIT = '7'
     $caught = ''
     try { & $launcher @parameters } catch { $caught = $_.Exception.Message }
-    if ($caught -notlike '*exit 7*' -or @(Get-ChildItem -LiteralPath $trace).Count -ne 5) {
-        throw "Failed preflight did not abort: $caught"
+    if ($caught -notlike '*exit 7*' -or @(Get-ChildItem -LiteralPath $trace).Count -ne 3) {
+        throw "Failed MATLAB process did not abort: $caught"
     }
     $parameters.DemFile = Join-Path $testRoot 'missing.mat'
     $caught = ''
     try { & $launcher @parameters } catch { $caught = $_.Exception.Message }
-    if ($caught -notlike '*DEM not found*' -or @(Get-ChildItem -LiteralPath $trace).Count -ne 5) {
+    if ($caught -notlike '*DEM not found*' -or @(Get-ChildItem -LiteralPath $trace).Count -ne 3) {
         throw "Missing DEM did not abort: $caught"
     }
-    Write-Host 'PASS: revised CLPS launcher routing, preflight and fail-fast behavior.'
+    Write-Host 'PASS: source master reuse, revised paths, preflight and fail-fast behavior.'
 }
 finally {
     $env:LUNAR_TEST_TRACE = $oldTrace
-    $env:LUNAR_TEST_MASTER = $oldMaster
     $env:LUNAR_TEST_EXIT = $oldExit
     if (Test-Path -LiteralPath $testRoot) { Remove-Item -LiteralPath $testRoot -Recurse -Force }
 }

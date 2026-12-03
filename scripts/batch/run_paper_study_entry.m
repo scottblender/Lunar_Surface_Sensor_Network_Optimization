@@ -10,6 +10,14 @@ config.validateOnly=request.validateOnly;
 if isfield(request,"originalAnchorsFile")
     % A revised DEM comparison uses the original three CLPS centers only.
     anchors=readtable(string(request.originalAnchorsFile),"TextType","string");
+    if isfield(request,"revisedDemFile")
+        config.masterDatabaseFile=buildRevisedClpsDatabase(string(request.databaseFile), ...
+            string(request.revisedDemFile),anchors,string(request.revisedDatabaseFile),request.validateOnly);
+        if request.validateOnly
+            fprintf("Revised CLPS DEM preflight complete.\n");
+            return
+        end
+    end
     config.neighborhoodSiteIds=anchors.SiteId;
     config.globalNetworkSizes=[];
     config.optimizers=["GA","PSO","ABC","SURROGATE"];
