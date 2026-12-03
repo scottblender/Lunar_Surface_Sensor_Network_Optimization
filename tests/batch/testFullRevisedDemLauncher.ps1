@@ -97,7 +97,14 @@ public static class FakeFullMatlab {
     if ($caught -notlike '*separate full-revision output root*' -or @(Get-ChildItem -LiteralPath $trace).Count -ne 7) {
         throw "Original database root was not protected: $caught"
     }
-    Write-Host 'PASS: full DEM build, complete study routing, preflight, isolated outputs and failure handling.'
+    # Finish with a successful native invocation: the preceding expected
+    # failure leaves LASTEXITCODE nonzero, which the CI shell propagates.
+    $env:LUNAR_FULL_TEST_EXIT = '0'
+    & $launcher -MatlabExe $fake -PreflightOnly
+    if (@(Get-ChildItem -LiteralPath $trace).Count -ne 8 -or $LASTEXITCODE -ne 0) {
+        throw 'A successful preflight after failed requests did not recover.'
+    }
+    Write-Host 'PASS: full DEM build, complete study routing, preflight, isolated outputs and failure recovery.'
 }
 finally {
     $env:LUNAR_FULL_TEST_TRACE = $oldTrace
