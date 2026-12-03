@@ -355,6 +355,12 @@ setupProject;
 report = compareGlobalDemElevations;
 ```
 
+For the three DEMs side by side with a single common elevation color scale:
+
+```matlab
+report = compareGlobalDemElevations(RevisedFile="data/Synthetic_Lunar_DEM_Revised.mat");
+```
+
 This uses the same DEM loader as the optimizer, aligns the two models on
 identical geographic coordinates, and plots the two elevation fields, their
 difference (full minus synthetic), and the residual after fitting a low-degree
