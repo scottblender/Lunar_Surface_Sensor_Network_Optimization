@@ -171,8 +171,9 @@ uses the revised affected candidates and the untouched original candidates.
 The revised manifest and copy-on-write affected chunks are saved in
 `results/paper_domains_parallel_v1/clps_revised`. All other chunks remain
 referenced from the original master. Study output is saved separately in
-`results/paper_study_clps_revised`. Neither the original database nor the
-original study is overwritten. The case plan contains the fixed-center reference and GA, PSO, ABC
+`results/paper_study_global_25_100_no_surrogate/clps_revised`. Neither the original
+database nor the original study is overwritten. The case plan contains the
+fixed-center reference and GA, PSO, ABC
 and SURROGATE neighborhood searches (50 seeds each, 18,000 requested FE,
 GPU objective). SURROGATE is additional to the original three-solver study.
 Compare matching CLPS rows of `study_summary.csv` and the per-case
@@ -186,7 +187,7 @@ Override paths by name if needed (repository-relative or absolute):
 ./scripts/batch/run_clps_revised_dem.ps1 `
   -DemFile data/Synthetic_Lunar_DEM_CLPS_Revised.mat `
   -DatabaseRoot results/paper_domains_parallel_v1 `
-  -OutputDirectory results/paper_study_clps_revised `
+  -OutputDirectory results/paper_study_global_25_100_no_surrogate/clps_revised `
   -OriginalAnchorsFile results/paper_study_global_25_100_no_surrogate/clps_neighborhood_anchors.csv
 ```
 

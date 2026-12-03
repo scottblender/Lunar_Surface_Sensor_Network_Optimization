@@ -4,7 +4,7 @@
 param(
     [string]$DemFile = 'data/Synthetic_Lunar_DEM_CLPS_Revised.mat',
     [string]$DatabaseRoot = 'results/paper_domains_parallel_v1',
-    [string]$OutputDirectory = 'results/paper_study_clps_revised',
+    [string]$OutputDirectory = 'results/paper_study_global_25_100_no_surrogate/clps_revised',
     [string]$OriginalAnchorsFile = 'results/paper_study_global_25_100_no_surrogate/clps_neighborhood_anchors.csv',
     [string]$MatlabExe = 'matlab',
     [switch]$PreflightOnly
