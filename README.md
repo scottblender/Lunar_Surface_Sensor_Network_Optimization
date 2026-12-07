@@ -392,14 +392,14 @@ starts optimization or modifies study/database files. Its default production
 check expects 22 cases and 1,050 independent runs per campaign. The
 `results/paper_study_full_resolution/verification` directory contains
 `full_resolution_verification.xlsx` (audit, comparison, paired runs, and
-provenance sheets) and an EPS comparison figure for global network sizes.
+provenance sheets) and an EPS/PDF comparison figure for global network sizes.
 Cross-scores use the same physical candidate IDs only if the grids match;
 these scores are unrestricted physical-network scores, not proof of feasibility
 under a changed CLPS anchor set. Prior and target/anchor changes are explicitly
 flagged. Pass alternative study directories as the first two arguments and
 `ExpectedDemFile` if another reference DEM was used.
 
-To generate only the additional convergence and polar location EPS figures:
+To generate only the additional convergence and polar location EPS/PDF figures:
 
 ```matlab
 setupProject;

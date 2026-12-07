@@ -61,11 +61,11 @@ if options.MakePlots
         if groups.Domain(g)~="clps_fixed"
             file=fullfile(out,"convergence_"+stem+".eps");
             plotCurves(curves(rows,:),plan.Optimizer(rows),file);
-            files(end+1,1)=file; %#ok<AGROW>
+            files(end+1:end+2,1)=[file;replace(file,".eps",".pdf")]; %#ok<AGROW>
         end
         file=fullfile(out,"polar_locations_"+stem+".eps");
         plotLocations(dem,locations(rows,:),selected(rows,:),plan.Optimizer(rows),file);
-        files(end+1,1)=file; %#ok<AGROW>
+        files(end+1:end+2,1)=[file;replace(file,".eps",".pdf")]; %#ok<AGROW>
     end
 end
 plots=struct("plan",plan,"curves",{curves},"locations",{locations},"selected",{selected},"files",files);
@@ -94,7 +94,7 @@ end
 lg=legend(handles,["Synthetic median (IQR band)","Full median (IQR band)"],"NumColumns",2,"Box","off");
 lg.Layout.Tile="south";
 setappdata(fig,"ManuscriptTypographyFinalized",true);
-exportManuscriptFigure(fig,file,width,height);
+exportManuscriptFigure(fig,file,width,height,true);
 end
 
 function plotLocations(dem,locations,selected,solvers,file)
@@ -131,7 +131,7 @@ names=["Synthetic runs","Full runs","Synthetic best","Full best"];
 keep=1:4; if all(solvers=="SEQUENTIAL"), keep=3:4; end
 lg=legend(handles(keep),names(keep),"NumColumns",2,"Box","off"); lg.Layout.Tile="south";
 setappdata(fig,"ManuscriptTypographyFinalized",true);
-exportManuscriptFigure(fig,file,min(7,2.5*n+1),5.8);
+exportManuscriptFigure(fig,file,min(7,2.5*n+1),5.8,true);
 end
 
 function [x,y]=project(locations,north)

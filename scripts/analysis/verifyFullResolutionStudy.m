@@ -214,5 +214,5 @@ end
 lg=legend(handles,["GA synthetic","GA full","PSO synthetic","PSO full","ABC synthetic","ABC full"],"NumColumns",3,"Box","off");
 lg.Layout.Tile="south";
 setappdata(fig,"ManuscriptTypographyFinalized",true);
-exportManuscriptFigure(fig,fullfile(out,"full_resolution_comparison.eps"),7,5.5);
+exportManuscriptFigure(fig,fullfile(out,"full_resolution_comparison.eps"),7,5.5,true);
 end

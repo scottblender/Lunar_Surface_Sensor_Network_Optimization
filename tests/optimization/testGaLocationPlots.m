@@ -262,3 +262,16 @@ labels=string(get(findall(ax,"Type","text"),'String'));
 verifyTrue(testCase,any(contains(labels,"60°N")));
 verifyFalse(testCase,any(contains(labels,"60°S")));
 end
+function testManuscriptExportIncludesOptionalPdf(testCase)
+folder=string(tempname); mkdir(folder);
+testCase.addTeardown(@()rmdir(folder,'s'));
+fig=figure("Visible","off"); testCase.addTeardown(@()close(fig));
+ax=axes(fig); plot(ax,1:3,[3 1 2]); xlabel(ax,"Function evaluations");
+setappdata(fig,"ManuscriptTypographyFinalized",true);
+exportManuscriptFigure(fig,fullfile(folder,"comparison.eps"),4,3,true);
+verifyTrue(testCase,isfile(fullfile(folder,"comparison.eps")));
+fid=fopen(fullfile(folder,"comparison.pdf"),"r");
+verifyGreaterThan(testCase,fid,0);
+cleanup=onCleanup(@()fclose(fid)); %#ok<NASGU>
+verifyEqual(testCase,char(fread(fid,5,"*char").'),'%PDF-');
+end

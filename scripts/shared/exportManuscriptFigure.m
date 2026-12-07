@@ -1,4 +1,4 @@
-function exportManuscriptFigure(fig,outputFile,widthInches,heightInches)
+function exportManuscriptFigure(fig,outputFile,widthInches,heightInches,alsoPdf)
 % EXPORTMANUSCRIPTFIGURE - Export a manuscript figure through one EPS pipeline.
 
 arguments
@@ -6,6 +6,7 @@ arguments
     outputFile (1,1) string
     widthInches (1,1) double {mustBePositive} = 8.5
     heightInches (1,1) double {mustBePositive} = 6.0
+    alsoPdf (1,1) logical = false
 end
 
 outputDirectory = fileparts(outputFile);
@@ -31,4 +32,8 @@ fig.PaperPositionMode = "manual";
 drawnow;
 % Use the full paper box to avoid clipping endpoint labels in EPS output.
 print(fig,char(outputFile),"-depsc","-opengl","-r600","-loose");
+if alsoPdf
+    [folder,stem]=fileparts(outputFile);
+    print(fig,char(fullfile(folder,stem+".pdf")),"-dpdf","-opengl","-r600");
+end
 end
