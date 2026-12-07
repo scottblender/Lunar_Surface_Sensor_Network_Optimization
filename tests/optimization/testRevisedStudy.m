@@ -109,6 +109,14 @@ verifyEqual(testCase,report.comparison.DeltaObjective,zeros(4,1),'AbsTol',1e-12)
 verifyEqual(testCase,report.comparison.SharedCandidateCount,report.comparison.NetworkSize);
 verifyTrue(testCase,all(report.provenance.Identical));
 verifyTrue(testCase,isfile(report.workbook));
+plots=plotFullResolutionStudy(config.outputDirectory,config.outputDirectory,MakePlots=false);
+for k=2:height(plots.plan)
+    curve=plots.curves{k,1};
+    verifyEqual(testCase,curve,plots.curves{k,2});
+    verifyEqual(testCase,curve.Median(end),resumed.cases{k}.objective,'AbsTol',1e-12);
+    verifyEqual(testCase,size(plots.locations{k,1},1),plots.plan.NetworkSize(k));
+    verifyEqual(testCase,sortrows(plots.locations{k,1}),sortrows(plots.selected{k,1}),'AbsTol',1e-10);
+end
 runFile=fullfile(last.folder,"independent_runs.csv"); originalRuns=readtable(runFile);
 broken=originalRuns; broken.objective(1)=broken.objective(1)+1; writetable(broken,runFile);
 verifyError(testCase,@()verifyFullResolutionStudy(config.outputDirectory,config.outputDirectory, ...

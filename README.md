@@ -398,3 +398,19 @@ these scores are unrestricted physical-network scores, not proof of feasibility
 under a changed CLPS anchor set. Prior and target/anchor changes are explicitly
 flagged. Pass alternative study directories as the first two arguments and
 `ExpectedDemFile` if another reference DEM was used.
+
+To generate only the additional convergence and polar location EPS figures:
+
+```matlab
+setupProject;
+plots = plotFullResolutionStudy;
+```
+
+The verification command also generates these figures by default. Each
+optimized domain/network size gets a convergence figure (median and
+interquartile band across independent runs, using cumulative function
+evaluations; early-stopped runs retain their final incumbent). Each domain
+and size gets north/south polar maps with both DEM studies' final run
+locations and best networks over a common full-resolution terrain backdrop.
+The fixed CLPS case has locations only. Outputs go to the verification
+directory; existing study results are read only.

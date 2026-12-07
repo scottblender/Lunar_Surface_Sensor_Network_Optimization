@@ -68,7 +68,10 @@ writetable(audit,workbook,"Sheet","CaseAudit","WriteMode","overwritesheet");
 writetable(comparison,workbook,"Sheet","CaseComparison","WriteMode","overwritesheet");
 writetable(paired,workbook,"Sheet","PairedRuns","WriteMode","overwritesheet");
 writetable(provenance,workbook,"Sheet","Provenance","WriteMode","overwritesheet");
-if options.MakePlots, plotComparison(comparison,out); end
+if options.MakePlots
+    plotComparison(comparison,out);
+    plotFullResolutionStudy(fullDirectory,syntheticDirectory,OutputDirectory=out);
+end
 report=struct("audit",audit,"comparison",comparison,"pairedRuns",paired,"provenance",provenance,"workbook",workbook);
 disp(provenance); disp(comparison(:,1:6));
 fprintf("Verified %d cases and %d independent runs per campaign.\n",height(fullAudit),height(fullRuns));
