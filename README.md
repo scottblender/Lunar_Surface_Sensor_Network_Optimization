@@ -375,3 +375,26 @@ regions, the existing comparison function accepts the full DEM directly:
 [local,figures] = compareClpsDemElevations( ...
     "data/Synthetic_Lunar_DEM.mat","data/Full_Resolution_DEM.mat");
 ```
+
+### Verify and compare completed full-resolution results
+
+After both full campaigns finish, run in MATLAB:
+
+```matlab
+setupProject;
+report = verifyFullResolutionStudy;
+```
+
+The verifier reads the original and full-resolution study checkpoints,
+independently scores each selected network, audits every seed and FE history,
+checks Monte Carlo and EKF outputs, and compares the paired cases. It never
+starts optimization or modifies study/database files. Its default production
+check expects 22 cases and 1,050 independent runs per campaign. The
+`results/paper_study_full_resolution/verification` directory contains
+`full_resolution_verification.xlsx` (audit, comparison, paired runs, and
+provenance sheets) and an EPS comparison figure for global network sizes.
+Cross-scores use the same physical candidate IDs only if the grids match;
+these scores are unrestricted physical-network scores, not proof of feasibility
+under a changed CLPS anchor set. Prior and target/anchor changes are explicitly
+flagged. Pass alternative study directories as the first two arguments and
+`ExpectedDemFile` if another reference DEM was used.

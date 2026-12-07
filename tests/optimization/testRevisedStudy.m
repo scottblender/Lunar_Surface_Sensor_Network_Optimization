@@ -98,6 +98,23 @@ changed=config; changed.baseSeed=config.baseSeed+1;
 verifyError(testCase,@()runRevisedPaperStudy(changed),'runRevisedPaperStudy:ResumeMismatch');
 config.resume=false;
 verifyError(testCase,@()runRevisedPaperStudy(config),'runRevisedPaperStudy:OutputExists');
+% Audit the actual completed fixture twice, then deliberately corrupt a
+% saved run summary and check that the read-only verifier rejects it.
+report=verifyFullResolutionStudy(config.outputDirectory,config.outputDirectory, ...
+    ExpectedDemFile=db.meta.demSource,RequireProductionPlan=false,MakePlots=false);
+verifyEqual(testCase,height(report.audit),8);
+verifyEqual(testCase,height(report.pairedRuns),3);
+verifyTrue(testCase,all(report.audit.Passed));
+verifyEqual(testCase,report.comparison.DeltaObjective,zeros(4,1),'AbsTol',1e-12);
+verifyEqual(testCase,report.comparison.SharedCandidateCount,report.comparison.NetworkSize);
+verifyTrue(testCase,all(report.provenance.Identical));
+verifyTrue(testCase,isfile(report.workbook));
+runFile=fullfile(last.folder,"independent_runs.csv"); originalRuns=readtable(runFile);
+broken=originalRuns; broken.objective(1)=broken.objective(1)+1; writetable(broken,runFile);
+verifyError(testCase,@()verifyFullResolutionStudy(config.outputDirectory,config.outputDirectory, ...
+    ExpectedDemFile=db.meta.demSource,RequireProductionPlan=false,MakePlots=false),"fullStudy:History");
+writetable(originalRuns,runFile);
+afterAudit=dir(checkpoint); verifyEqual(testCase,afterAudit.datenum,checkpointBefore.datenum);
 rng(before);
 end
 function testProductionCasePlan(testCase)
