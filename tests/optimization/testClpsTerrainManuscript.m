@@ -102,6 +102,23 @@ for terrain=["Synthetic","Reference"]
         verifyEqual(testCase,sum(r.Percent),100,'AbsTol',1e-10);
     end
 end
+% The horizon profiles must follow the selected network's saved site
+% assignment, not the numeric ordering of candidate IDs.
+network=report.screeningNetwork;
+verifyEqual(testCase,network.SiteId,string(original.neighborhoodAnchors.SiteId(network.AnchorAssignment)));
+profiles=readtable(report.workbook,"Sheet","HorizonProfiles","TextType","string");
+for k=1:height(network)
+    rows=profiles(profiles.SiteId==network.SiteId(k),:);
+    verifyNotEmpty(testCase,rows);
+    verifyEqual(testCase,unique(rows.MasterCandidateId),network.MasterCandidateId(k));
+    verifyEqual(testCase,unique(rows.SiteLabel),network.SiteLabel(k));
+    verifyEqual(testCase,sort(unique(rows.Terrain)),["Reference";"Synthetic"]);
+end
+verifyEqual(testCase,report.horizonStatistics.SiteId,network.SiteId);
+horizonTex=fileread(fullfile(assets,"horizon_statistics.tex"));
+for label=network.SiteLabel.'
+    verifyTrue(testCase,contains(horizonTex,label));
+end
 changedScreen=readtable(report.workbook,"Sheet","RSOAcceptedChanges");
 verifyEqual(testCase,changedScreen.DeltaPercentagePoints, ...
     100*(changedScreen.Gained-changedScreen.Lost)/(3*numel(times)),'AbsTol',1e-10);

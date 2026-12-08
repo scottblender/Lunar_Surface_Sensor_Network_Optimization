@@ -114,6 +114,16 @@ plotConvergence(convergence,terrain,solvers,colors,old.config.numberOfRuns,outpu
 best=zeros(1,2);
 for d=1:2, [~,best(d)]=min(cellfun(@(c)c.objective,cases(d,:))); end
 representative={selections{1,best(1)},selections{2,best(2)}};
+% The saved matching, not nearest-center distance or row order, identifies
+% each sensor's assigned site (including overlapping search disks).
+network=representative{1};
+assignment=network.AnchorAssignment(:);
+if ~isequal(sort(assignment),(1:height(anchors)).')
+    error("clpsPaper:Assignment","The original screening network must have one sensor assigned to each CLPS site.");
+end
+network.SiteId=string(anchors.SiteId(assignment));
+network.SiteLabel=clpsSiteLabel(network.SiteId);
+network=sortrows(network,"AnchorAssignment");
 fprintf("Matched screening network: original %s; reference map network: %s.\n",solvers(best(1)),solvers(best(2)));
 terrainStats=plotDem(dem,anchors,representative,terrain,outputDirectory);
 writeSheet(workbook,"TerrainElevation",terrainStats);
@@ -143,22 +153,23 @@ protocol=["Network size","3";"Search radius (km)","100";"Candidate spacing (km)"
     "Reference lat. grid step (deg)",string(model{2}.latitudeSpacingDeg)];
 writeLatex(outputDirectory,"study_protocol",["Parameter","Value"],protocol,"lr");
 writeSheet(workbook,"StudyProtocol",array2table(protocol,'VariableNames',{'Parameter','Value'}));
-[screening,horizons]=matchedScreening(db,dem,representative{1},terrain,outputDirectory,workbook);
+[screening,horizons]=matchedScreening(db,dem,network,terrain,outputDirectory,workbook);
 writeSheet(workbook,"RSOScreening",screening);
 writeSheet(workbook,"HorizonProfiles",horizons);
 horizonSummary=table();
-for candidate=representative{1}.MasterCandidateId(:).'
+for j=1:height(network)
+    candidate=network.MasterCandidateId(j);
     a=horizons(horizons.MasterCandidateId==candidate & horizons.Terrain=="Synthetic",:);
     b=horizons(horizons.MasterCandidateId==candidate & horizons.Terrain=="Reference",:);
     assert(isequal(a.AzimuthDeg,b.AzimuthDeg),"clpsPaper:Horizon","Horizon grid mismatch.");
     dz=b.HorizonDeg-a.HorizonDeg;
-    horizonSummary=[horizonSummary;table(candidate,mean(dz),sqrt(mean(dz.^2)),max(abs(dz)), ...
-        'VariableNames',{'MasterCandidateId','MeanChangeDeg','RmsChangeDeg','MaxAbsChangeDeg'})]; %#ok<AGROW>
+    horizonSummary=[horizonSummary;table(network.SiteId(j),network.SiteLabel(j),candidate,mean(dz),sqrt(mean(dz.^2)),max(abs(dz)), ...
+        'VariableNames', {'SiteId','SiteLabel','MasterCandidateId','MeanChangeDeg','RmsChangeDeg','MaxAbsChangeDeg'})]; %#ok<AGROW>
 end
 writeSheet(workbook,"HorizonStatistics",horizonSummary);
-writeLatex(outputDirectory,"horizon_statistics",["Candidate ID","Mean (deg)","RMS (deg)","Max. abs. (deg)"], ...
-    [string(horizonSummary.MasterCandidateId),fmt(horizonSummary.MeanChangeDeg),fmt(horizonSummary.RmsChangeDeg), ...
-    fmt(horizonSummary.MaxAbsChangeDeg)],"rrrr");
+writeLatex(outputDirectory,"horizon_statistics",["CLPS site","Mean (deg)","RMS (deg)","Max. abs. (deg)"], ...
+    [horizonSummary.SiteLabel,fmt(horizonSummary.MeanChangeDeg),fmt(horizonSummary.RmsChangeDeg), ...
+    fmt(horizonSummary.MaxAbsChangeDeg)],"lrrr");
 % Evaluate the selected networks crosswise on both frozen master databases.
 cross=table(); placement=table();
 for p=1:3
@@ -189,9 +200,10 @@ for p=1:3
         'VariableNames',{'Optimizer','SiteId','OriginalId','RevisedId','OriginalLat','OriginalLon','RevisedLat','RevisedLon','ShiftKm'})]; %#ok<AGROW>
 end
 % Cross-evaluation remains an in-memory diagnostic, not a manuscript table.
-plotLocations(dem{1},runLocations,selections,solvers,terrain,outputDirectory);
+plotLocations(dem{1},runLocations,selections,solvers,terrain,anchors,outputDirectory);
 report=struct("outputDirectory",outputDirectory,"optimizerStatistics",optimizerStats,"crossScores",cross, ...
     "terrainStatistics",terrainStats,"screening",screening,"placement",placement, ...
+    "screeningNetwork",network,"horizonProfiles",horizons,"horizonStatistics",horizonSummary, ...
     "combinedPerformance",combined,"workbook",workbook);
 disp(combined(:,["Terrain","Optimizer","Best","Median","IQR","Coverage","PositionRMSE_m","VelocityRMSE_mmps"]));
 fprintf("Manuscript assets written to %s.\n",outputDirectory);
@@ -226,20 +238,20 @@ for d=1:2
         handles(p)=plot(ax,r.FE,med,"Color",colors(p,:),"LineWidth",1.25,"LineStyle",lineStyle(p));
     end
     uistack(handles,"top");
-    title(ax,terrain(d),"FontWeight","normal");
+    title(ax,terrain(d)+" DEM","FontWeight","normal");
     ylim(ax,limits+0.025*diff(limits)*[-1 1]);
     styleAxes(ax);
 end
-xlabel(layout,"Function evaluations"); ylabel(layout,"Negative information gain");
-lg=legend(handles,solvers,"Orientation","horizontal","Box","off"); lg.Layout.Tile="south";
+xlabel(layout,"Function evaluations"); ylabel(layout,"Median negative information gain");
+lg=legend(handles,solvers+" (IQR shaded)","Orientation","horizontal","Box","off"); lg.Layout.Tile="south";
 exportPaper(fig,out,"optimizer_convergence");
 end
 
 function T=plotDem(dem,anchors,selected,terrain,out)
-fig=paperFigure(7.0,8.0); cleanup=onCleanup(@()close(fig)); %#ok<NASGU>
+fig=paperFigure(7.0,8.8); cleanup=onCleanup(@()close(fig)); %#ok<NASGU>
 layout=tiledlayout(fig,3,2,"TileSpacing","loose","Padding","loose");
 x=-100:0.25:100; [X,Y]=meshgrid(x); inside=hypot(X,Y)<=100;
-T=table();
+T=table(); handles=gobjects(4,1);
 for k=1:height(anchors)
     lat0=deg2rad(anchors.LatitudeDeg(k)); lon0=deg2rad(anchors.LongitudeDeg(k));
     delta=hypot(X(inside),Y(inside))/1737.4; bearing=atan2(X(inside),Y(inside));
@@ -254,19 +266,21 @@ for k=1:height(anchors)
     for d=1:2
         ax=nexttile(layout); img=nan(size(X)); img(inside)=z{d};
         imagesc(ax,x,x,img,"AlphaData",inside); set(ax,"YDir","normal"); axis(ax,"image");
-        hold(ax,"on"); theta=linspace(0,2*pi,361); plot(ax,100*cos(theta),100*sin(theta),"k--","LineWidth",.65);
-        plot(ax,0,0,"k+","MarkerSize",6,"LineWidth",1);
+        hold(ax,"on"); theta=linspace(0,2*pi,361); handles(1)=plot(ax,100*cos(theta),100*sin(theta),"k--","LineWidth",.65);
+        handles(2)=plot(ax,0,0,"k+","MarkerSize",6,"LineWidth",1);
         for j=1:2
             s=selected{j}; [east,north]=projectLocal(deg2rad(s.LatitudeDeg),deg2rad(s.LongitudeDeg),lat0,lon0);
             within=hypot(east,north)<=100+1e-6; marker="o"; if j==2, marker="^"; end
-            plot(ax,east(within),north(within),marker,"MarkerSize",5,"MarkerEdgeColor","k","MarkerFaceColor","w","LineStyle","none");
+            handles(j+2)=plot(ax,east(within),north(within),marker,"MarkerSize",5,"MarkerEdgeColor","k","MarkerFaceColor","w","LineStyle","none");
         end
         colormap(ax,parula(256)); clim(ax,limits); cb=colorbar(ax); cb.Label.String="Elevation (km)";
-        title(ax,string(anchors.SiteId(k))+" | "+terrain(d),"FontWeight","normal");
+        title(ax,clpsSiteLabel(string(anchors.SiteId(k)))+" | "+terrain(d),"FontWeight","normal","Interpreter","none");
         styleAxes(ax);
     end
 end
 xlabel(layout,"East (km)"); ylabel(layout,"North (km)");
+lg=legend(handles,["100 km boundary","CLPS anchor","Synthetic best","Reference best"], ...
+    "NumColumns",2,"Box","off"); lg.Layout.Tile="south";
 exportPaper(fig,out,"dem_comparison");
 end
 
@@ -301,8 +315,9 @@ for d=1:2
     for j=1:6, counts{d}(:,j)=reshape(sum(masks{j},[1 2]),no,1); end
     assert(all(sum(counts{d},2)==n*numel(times)),"clpsPaper:Accounting","Screening categories do not partition opportunities.");
     for j=1:n
-        H=[H;table(repmat(terrain(d),numel(az),1),repmat(ids(j),numel(az),1),rad2deg(az(:)),rad2deg(horizon{d}(j,:).'), ...
-            'VariableNames',{'Terrain','MasterCandidateId','AzimuthDeg','HorizonDeg'})]; %#ok<AGROW>
+        H=[H;table(repmat(terrain(d),numel(az),1),repmat(network.SiteId(j),numel(az),1), ...
+            repmat(network.SiteLabel(j),numel(az),1),repmat(ids(j),numel(az),1),rad2deg(az(:)),rad2deg(horizon{d}(j,:).'), ...
+            'VariableNames',{'Terrain','SiteId','SiteLabel','MasterCandidateId','AzimuthDeg','HorizonDeg'})]; %#ok<AGROW>
     end
 end
 total=n*numel(db{1}.tracking.times); rso=(1:no).';
@@ -342,10 +357,10 @@ for j=1:n
     ax=nexttile(layout); hold(ax,"on");
     a=plot(ax,rad2deg(az),rad2deg(horizon{1}(j,:)),"Color",[.1 .35 .62],"LineWidth",1.0);
     b=plot(ax,rad2deg(az),rad2deg(horizon{2}(j,:)),"--","Color",[.82 .32 .08],"LineWidth",1.0);
-    xlim(ax,[0 360]); xticks(ax,0:60:360); title(ax,"Candidate "+string(ids(j)),"FontWeight","normal");
+    xlim(ax,[0 360]); xticks(ax,0:60:360); title(ax,network.SiteLabel(j)+" search region","FontWeight","normal","Interpreter","none");
     styleAxes(ax);
 end
-xlabel(layout,"Azimuth (deg)"); ylabel(layout,"Horizon (deg)"); lg=legend([a b],terrain,"Orientation","horizontal","Box","off"); lg.Layout.Tile="south";
+xlabel(layout,"Azimuth (deg)"); ylabel(layout,"Terrain horizon elevation (deg)"); lg=legend([a b],terrain+" DEM","Orientation","horizontal","Box","off"); lg.Layout.Tile="south";
 exportPaper(fig,out,"horizon_profiles");
 end
 
@@ -384,14 +399,14 @@ for stem=stems
 end
 end
 
-function plotLocations(dem,runLocations,selections,solvers,terrain,out)
+function plotLocations(dem,runLocations,selections,solvers,terrain,anchors,out)
 % Common grayscale polar backdrop for both terrain cases. Mark all saved
 % run locations lightly, and the best network in each terrain prominently.
 style=publicationPlotStyle(); style.axisFontSize=8;
-fig=paperFigure(7.0,8.2); cleanup=onCleanup(@()close(fig)); %#ok<NASGU>
+fig=paperFigure(7.0,9.2); cleanup=onCleanup(@()close(fig)); %#ok<NASGU>
 layout=tiledlayout(fig,3,2,"TileSpacing","loose","Padding","loose");
 colors=[.09 .36 .68;.79 .28 .12]; pale=.65+.35*colors;
-markers=["o","^"]; handles=gobjects(4,1);
+markers=["o","^"]; anchorMarkers=["+","x","d"]; handles=gobjects(4+height(anchors),1);
 for p=1:3
     for h=1:2
         north=h==2; hemisphere="south"; edges=-90:10:0;
@@ -418,14 +433,29 @@ for p=1:3
             handles(d+2)=scatter3(ax,x,y,(5+d)*ones(size(x)),markerSize,colors(d,:),markers(d), ...
                 "MarkerFaceColor","none","LineWidth",1.4);
         end
+        % Each anchor has a distinct symbol keyed to its actual site name.
+        % Keep the legend outside the maps, away from selected locations.
+        for k=1:height(anchors)
+            [x,y]=projectPolar([anchors.LatitudeDeg(k) anchors.LongitudeDeg(k)],north);
+            handles(4+k)=scatter3(ax,x,y,8*ones(size(x)),35,"k",anchorMarkers(k),"LineWidth",1.1);
+        end
         title(ax,solvers(p)+" | "+hemisphere, ...
             "FontSize",10,"FontWeight","normal");
     end
 end
-lg=legend(handles,[terrain(1)+" runs",terrain(2)+" runs",terrain(1)+" best",terrain(2)+" best"], ...
+lg=legend(handles,["Synthetic runs","Reference runs","Synthetic best","Reference best", ...
+    clpsSiteLabel(string(anchors.SiteId)).'+" anchor"], ...
     "Orientation","horizontal","NumColumns",2,"FontSize",9,"Box","off");
 lg.Layout.Tile="south";
 exportPaper(fig,out,"observer_location_comparison");
+end
+
+function labels=clpsSiteLabel(ids)
+labels=string(ids);
+labels=replace(labels,"BGM","Blue Ghost ");
+labels(labels=="IM3")="IM-3";
+labels(labels=="POLE_MOUTON")="Mons Mouton proxy";
+labels(labels=="POLE_SCHRODINGER")="Schrodinger Basin proxy";
 end
 
 function [x,y]=projectPolar(locations,north)

@@ -279,7 +279,11 @@ All numerical data are in `clps_manuscript.xlsx`, with booktabs LaTeX table
 fragments for the manuscript. Optimizer and tracking statistics share
 `optimizer_tracking_performance.tex`; the polar observer-location plot
 replaces the separate cross-score and placement tables. The internal report
-still provides the cross-score and displacement diagnostics.
+still provides the cross-score and displacement diagnostics. Horizon panels and
+tables identify the assigned CLPS search region (not the candidate index),
+using the same original observer coordinates for both DEMs. The workbook
+retains the site-to-candidate mapping; map legends identify anchor centers
+and terrain-specific selected networks.
 
 To remove previously generated manuscript files (including the older CSV,
 PDF and PNG exports) before regeneration, use:
