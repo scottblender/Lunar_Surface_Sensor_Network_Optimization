@@ -321,6 +321,14 @@ verifyEqual(testCase,optimization.loadChunkedCandidateData(revised,other,"filter
 verifyEqual(testCase,load(originalChunk),before);
 verifyEqual(testCase,buildRevisedClpsDatabase(source,demFile,anchors,out), ...
     string(java.io.File(char(out)).getCanonicalPath()));
+% A globally revised DEM updates even candidates outside the local footprint.
+fullOut=fullfile(folder,"full","optimization_database.mat");
+buildRevisedClpsDatabase(source,demFile,anchors,fullOut,false,false,2,true);
+full=load(fullOut,"database"); full=full.database;
+verifyEqual(testCase,full.meta.revisedClpsIdentity.affectedIds,(1:n).');
+verifyEqual(testCase,full.candidates.sensorElevationsKm,0.1*ones(n,1),'AbsTol',1e-12);
+verifyEqual(testCase,full.prior,database.prior);
+verifyEqual(testCase,load(originalChunk),before);
 % When PCT is available, exercise the actual worker implementation and
 % verify identical physics and source preservation. The small fixture has
 % one affected chunk, so the worker count is capped at one here.

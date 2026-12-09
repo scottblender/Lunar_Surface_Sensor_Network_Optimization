@@ -52,22 +52,23 @@ config.objectiveBackend="cpu"; config.populationSize=12; config.functionEvaluati
 config.numberOfRuns=2; config.monteCarloSamples=4; config.makePlots=false;
 original=runRevisedPaperStudy(config);
 config.masterDatabaseFile=revisedFile; config.clpsRevisedOnly=true;
+revisedOut=fullfile(folder,"revisedStudy"); config.outputDirectory=revisedOut;
 revised=runRevisedPaperStudy(config);
 verifyEqual(testCase,original.status,"complete"); verifyEqual(testCase,revised.status,"complete");
 originalCheckpoint=filereadBytes(fullfile(out,"study.mat"));
-revisedCheckpoint=filereadBytes(fullfile(out,"clps_revised_study.mat"));
+revisedCheckpoint=filereadBytes(fullfile(revisedOut,"clps_revised_study.mat"));
 assets=fullfile(folder,"assets");
 mkdir(assets);
 writelines("old export",fullfile(assets,"optimizer_statistics.csv"));
 writelines("old export",fullfile(assets,"selected_network_cross_scores.tex"));
 writelines("preserve me",fullfile(assets,"unrelated.txt"));
 originalNote=fileread(fullfile(assets,"unrelated.txt"));
-report=postprocessClpsTerrainManuscript(out,assets,ClearGenerated=true);
+report=postprocessClpsTerrainManuscript(out,assets,RevisedStudyDirectory=revisedOut,ClearGenerated=true);
 verifyEqual(testCase,fileread(fullfile(assets,"unrelated.txt")),originalNote);
 verifyFalse(testCase,isfile(fullfile(assets,"optimizer_statistics.csv")));
 verifyFalse(testCase,isfile(fullfile(assets,"selected_network_cross_scores.tex")));
 verifyEqual(testCase,filereadBytes(fullfile(out,"study.mat")),originalCheckpoint);
-verifyEqual(testCase,filereadBytes(fullfile(out,"clps_revised_study.mat")),revisedCheckpoint);
+verifyEqual(testCase,filereadBytes(fullfile(revisedOut,"clps_revised_study.mat")),revisedCheckpoint);
 
 % Validate the actual scientific outcomes, not merely the presence of a file.
 stats=report.optimizerStatistics;

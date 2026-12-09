@@ -18,9 +18,10 @@ if isfield(request,"originalAnchorsFile")
             assert(isfile(string(request.revisedDatabaseFile)),"paperStudy:MissingRevision", ...
                 "Finalization requires a completed revised database.");
         end
+        fullTerrain=isfield(request,"fullTerrain") && request.fullTerrain;
         config.masterDatabaseFile=buildRevisedClpsDatabase(string(request.databaseFile), ...
             string(request.revisedDemFile),anchors,string(request.revisedDatabaseFile),request.validateOnly, ...
-            request.useParallel,request.maxWorkers);
+            request.useParallel,request.maxWorkers,fullTerrain);
         if request.validateOnly
             fprintf("Revised CLPS DEM preflight complete.\n");
             fprintf("Planned cases: clps_revised_n3_ga, clps_revised_n3_pso, clps_revised_n3_abc.\n");

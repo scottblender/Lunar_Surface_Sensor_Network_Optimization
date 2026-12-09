@@ -5,10 +5,13 @@ arguments
     studyDirectory (1,1) string = "results/paper_study_global_25_100_no_surrogate"
     outputDirectory (1,1) string = ""
     options.ClearGenerated (1,1) logical = false
+    options.RevisedStudyDirectory (1,1) string = ""
 end
-if outputDirectory=="", outputDirectory=fullfile(studyDirectory,"clps_manuscript"); end
+if options.RevisedStudyDirectory=="", options.RevisedStudyDirectory=studyDirectory; end
+if outputDirectory=="", outputDirectory=fullfile(options.RevisedStudyDirectory,"clps_manuscript"); end
+folders=[studyDirectory options.RevisedStudyDirectory];
 old=load(fullfile(studyDirectory,"study.mat"),"study"); old=old.study;
-new=load(fullfile(studyDirectory,"clps_revised_study.mat"),"study"); new=new.study;
+new=load(fullfile(folders(2),"clps_revised_study.mat"),"study"); new=new.study;
 assert(old.status=="complete" && new.status=="complete","clpsPaper:Incomplete","Finish both studies first.");
 solvers=["GA","PSO","ABC"]; terrain=["Synthetic","Reference"];
 studies={old,new}; db=cell(1,2); dem=cell(1,2); model=cell(1,2);
@@ -27,7 +30,7 @@ for d=1:2
         candidates=s.cases(cellfun(@(c) c.domain=="clps" && c.networkSize==3 && c.optimizer==solvers(p),s.cases));
         assert(numel(candidates)==1,"clpsPaper:Cases","Missing or duplicate %s %s CLPS case.",terrain(d),solvers(p));
         cases{d,p}=candidates{1};
-        folder=fullfile(studyDirectory,cases{d,p}.name);
+        folder=fullfile(folders(d),cases{d,p}.name);
         selections{d,p}=readtable(fullfile(folder,"selected_network.csv"),"TextType","string");
         selected=selections{d,p};
         assert(height(selected)==3 && isequal(sort(selected.MasterCandidateId),sort(cases{d,p}.masterCandidateIds(:))), ...
@@ -65,11 +68,11 @@ for d=1:2
             median(r.runtimeSeconds),min(r.comparisonFE),max(r.comparisonFE), ...
             'VariableNames',{'Terrain','Optimizer','Best','Median','Q1','Q3','IQR','MedianRuntimeS','MinFE','MaxFE'})]; %#ok<AGROW>
         history=nan(numel(fe),height(r));
-        local=load(fullfile(studyDirectory,cases{d,p}.name,"domain_manifest.mat"),"database");
+        local=load(fullfile(folders(d),cases{d,p}.name,"domain_manifest.mat"),"database");
         local=local.database.candidates;
         locations=zeros(3*height(r),2);
         for j=1:height(r)
-            file=fullfile(studyDirectory,cases{d,p}.name,sprintf("seed_%d",r.seed(j)),"checkpoint.mat");
+            file=fullfile(folders(d),cases{d,p}.name,sprintf("seed_%d",r.seed(j)),"checkpoint.mat");
             saved=load(file,"record"); record=saved.record;
             assert(record.seed==r.seed(j) && record.requestedFE==budget,"clpsPaper:History","History seed/budget mismatch.");
             ids=double(record.ids(:));

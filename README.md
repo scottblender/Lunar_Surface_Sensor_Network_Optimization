@@ -418,3 +418,30 @@ and size gets north/south polar maps with both DEM studies' final run
 locations and best networks over a common full-resolution terrain backdrop.
 The fixed CLPS case has locations only. Outputs go to the verification
 directory; existing study results are read only.
+
+### CLPS-only comparison with the global LOLA DEM
+
+With `data/Full_Resolution_DEM.mat` present, keep the local revision and
+the existing independently built full-resolution study untouched:
+
+```powershell
+./scripts/batch/run_clps_revised_dem.ps1 -FullTerrain -PreflightOnly
+./scripts/batch/run_clps_revised_dem.ps1 -FullTerrain -UseParallel -MaxWorkers 7
+./scripts/batch/run_clps_revised_dem.ps1 -FullTerrain -FinalizeOnly
+```
+
+This recomputes elevations, terrain horizons and visibility for every retained
+candidate of the original frozen master (including the global random benchmark),
+without recalibrating the prior or changing the candidate grid. Only the three
+100-km CLPS optimizers run. The new database is in
+`results/paper_domains_parallel_v1/clps_lola`; results are in
+`results/paper_study_clps_lola`. Resume with the same command and unchanged inputs.
+
+```matlab
+setupProject;
+report = postprocessClpsTerrainManuscript( ...
+    RevisedStudyDirectory="results/paper_study_clps_lola",ClearGenerated=true);
+```
+
+The same site-labelled manuscript assets are written to the new study's
+`clps_manuscript` subdirectory, without overwriting the local revision comparison.

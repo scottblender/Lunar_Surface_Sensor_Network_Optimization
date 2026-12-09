@@ -14,6 +14,7 @@ param(
     [string]$RevisedDemFile = '',
     [string]$RevisedDatabaseFile = '',
     [switch]$UseParallel,
+    [switch]$FullTerrain,
     [switch]$FinalizeOnly,
     [ValidateRange(1,10000)][int]$MaxWorkers = 2
 )
@@ -72,6 +73,7 @@ try {
         $request.revisedDemFile = Resolve-RepoPath $RevisedDemFile
         $request.revisedDatabaseFile = Resolve-RepoPath $RevisedDatabaseFile
         $request.useParallel = $UseParallel.IsPresent
+        $request.fullTerrain = $FullTerrain.IsPresent
         $request.maxWorkers = $MaxWorkers
         $request.finalizeOnly = $FinalizeOnly.IsPresent
         if (!(Test-Path -LiteralPath $request.revisedDemFile -PathType Leaf)) {

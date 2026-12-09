@@ -90,7 +90,18 @@ public static class FakeMatlab {
         $request.useParallel -or $request.maxWorkers -ne 2 -or !$request.finalizeOnly) {
         throw 'Default revised study did not target the original study directory.'
     }
-    Write-Host 'PASS: source master reuse, revised paths, preflight and fail-fast behavior.'
+    $lola = Join-Path $testRoot 'data/Full_Resolution_DEM.mat'
+    [IO.File]::WriteAllText($lola,'')
+    & $launcher -MatlabExe $fakeMatlab -FullTerrain -PreflightOnly
+    $request = Get-Content -LiteralPath (Join-Path $trace '4.json') -Raw | ConvertFrom-Json
+    if (!$request.fullTerrain -or !$request.validateOnly -or
+        $request.revisedDemFile -ne $lola -or
+        $request.revisedDatabaseFile -ne (Join-Path $testRoot 'results/paper_domains_parallel_v1/clps_lola/optimization_database.mat') -or
+        $request.outputDirectory -ne (Join-Path $testRoot 'results/paper_study_clps_lola') -or
+        $request.databaseFile -ne $defaultMaster) {
+        throw 'Full terrain request must use LOLA and separate revision paths.'
+    }
+    Write-Host 'PASS: source master reuse, revised paths, full terrain, preflight and fail-fast behavior.'
 }
 finally {
     $env:LUNAR_TEST_TRACE = $oldTrace

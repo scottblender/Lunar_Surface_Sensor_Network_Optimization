@@ -1,4 +1,4 @@
-function outputFile = buildRevisedClpsDatabase(sourceFile,demFile,anchors,outputFile,preflightOnly,useParallel,maxWorkers)
+function outputFile = buildRevisedClpsDatabase(sourceFile,demFile,anchors,outputFile,preflightOnly,useParallel,maxWorkers,fullTerrain)
 % BUILDREVISEDCLPSDATABASE - Copy-on-write terrain update of an existing paper master.
 % Preserve physical candidate IDs, frozen population/prior and untouched chunks.
 arguments
@@ -9,6 +9,7 @@ arguments
     preflightOnly (1,1) logical = false
     useParallel (1,1) logical = false
     maxWorkers (1,1) double {mustBeInteger,mustBePositive,mustBeFinite} = 2
+    fullTerrain (1,1) logical = false
 end
 sourceFile=canonical(sourceFile); demFile=canonical(demFile); outputFile=canonical(outputFile);
 assert(sourceFile~=outputFile,"revisedClps:Output","Choose a separate revised manifest.");
@@ -35,6 +36,9 @@ end
 % Outside the search disks, only observers whose horizon footprint overlaps
 % a revised disk need updating. The optimizer itself still uses 100 km.
 ids=find(distance<=100+c.terrain.maximumRangeKm+1e-8);
+% A globally different DEM must update every retained candidate, including
+% those used only by the global random benchmark. The grid stays frozen.
+if fullTerrain, ids=(1:numel(lat)).'; end
 assert(~isempty(ids),"revisedClps:Candidates","No candidates in revised footprint.");
 fprintf("Revised CLPS: %d search candidates, %d terrain-affected of %d global candidates.\n", ...
     nnz(distance<=100+1e-8),numel(ids),numel(lat));
