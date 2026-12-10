@@ -10,12 +10,16 @@ arguments
     options.Runs (1,1) double {mustBeInteger,mustBePositive} = 50
     options.Budget (1,1) double {mustBeInteger,mustBePositive} = 18000
     options.PreflightOnly (1,1) logical = false
+    options.Backend (1,1) string {mustBeMember(options.Backend,["gpu","cpu"])} = "gpu"
+    options.BatchSize (1,1) double {mustBeInteger,mustBePositive} = 60
 end
 folders=[options.FullStudy options.SyntheticStudy]; demFiles=[options.FullDem options.SyntheticDem];
 names=["LOLA","Synthetic"]; out=options.OutputDirectory;
 if ~isfolder(out), mkdir(out); end
 db=cell(1,2); dem=cell(1,2); cases=cell(1,2); studies=cell(1,2);
 discrete={cell(1,options.Runs),cell(1,options.Runs)};
+objectives=cell(1,2);
+benchmarks=table();
 for d=1:2
     a=load(fullfile(folders(d),"study.mat"),"study"); s=a.study; studies{d}=s;
     if s.status~="complete", error("continuous:Incomplete","Discrete campaign incomplete: %s",folders(d)); end
@@ -48,7 +52,40 @@ for d=1:2
     if abs(native-frozen)>1e-5*max(1,abs(frozen))
         error("continuous:Parity","Continuous evaluation disagrees with the discrete objective at identical coordinates.");
     end
-    fprintf("Estimated serial objective time for this DEM: %.2f hours\n",elapsed*options.Runs*options.Budget/3600);
+    if options.Backend=="gpu"
+        g=gpuDevice; fprintf("GPU: %s\n",g.Name);
+        objectives{d}=createContinuousGpuObjective(db{d},dem{d},options.BatchSize);
+        % Compare exact grid, off-grid, seam and near-pole cases.
+        z=reshape(xy.',1,[]);
+        samples=[z; z+[1e-4,-2e-4,-1e-4,2e-4,2e-4,1e-4]; ...
+            deg2rad([89.9,179.99,-89.8,-179.99,0,0.01]); ...
+            deg2rad([23.4,-45.6,-12.3,150.7,67.8,-100.1])];
+        samples(:,1:2:end)=max(-pi/2,min(pi/2,samples(:,1:2:end)));
+        ref=zeros(size(samples,1),1); tt=tic;
+        for k=1:size(samples,1)
+            ref(k)=optimization.continuousInformationObjective(samples(k,:),db{d},dem{d});
+        end
+        cpuSeconds=toc(tt)/size(samples,1);
+        gpu=objectives{d}(samples); % Includes first-use kernel compilation, excluded from timing.
+        maxError=max(abs(ref-gpu));
+        if maxError>1e-8*max(1,max(abs(ref)))
+            error("continuous:GPUParity","GPU CPU mismatch: maximum absolute error %.12g",maxError);
+        end
+        % A deterministic full swarm, independent of the optimizer seeds.
+        stream=RandStream("mt19937ar","Seed",8675309);
+        swarm=studies{d}.config.populationSize;
+        batch=(rand(stream,swarm,6)-0.5).*repmat([pi,2*pi],1,3);
+        objectives{d}(batch); wait(g);
+        tt=tic; objectives{d}(batch); wait(g); gpuSeconds=toc(tt)/swarm;
+        fprintf("%s GPU parity max error %.3g; CPU %.4f s/FE; GPU %.4f s/FE; speedup %.2fx\n", ...
+            names(d),maxError,cpuSeconds,gpuSeconds,cpuSeconds/gpuSeconds);
+        fprintf("Estimated GPU objective time for this DEM: %.2f hours\n",gpuSeconds*options.Runs*options.Budget/3600);
+        benchmarks=[benchmarks;table(names(d),cpuSeconds,gpuSeconds,maxError,cpuSeconds/gpuSeconds, ...
+            'VariableNames',{'DEM','CpuSecondsPerFE','GpuSecondsPerFE','MaxAbsError','Speedup'})];
+    else
+        objectives{d}=@(z)optimization.continuousInformationObjective(z,db{d},dem{d});
+        fprintf("Estimated serial objective time for this DEM: %.2f hours\n",elapsed*options.Runs*options.Budget/3600);
+    end
 end
 if studies{1}.config.baseSeed~=studies{2}.config.baseSeed || studies{1}.config.populationSize~=studies{2}.config.populationSize
     error("continuous:Protocol","Discrete seeds or swarm sizes differ.");
@@ -65,7 +102,8 @@ provenance=table(["Prior";"Targets";"Grid";"Model"],[samePrior;sameTargets;sameG
     'VariableNames',{'Check','Identical'});
 writetable(provenance,fullfile(out,"provenance.csv")); disp(provenance);
 if ~all(provenance.Identical), warning("continuous:Provenance","Terrain-only attribution is confounded by differing baseline inputs; native runs use their own matched baseline."); end
-report=struct("provenance",provenance);
+report=struct("provenance",provenance,"benchmark",benchmarks);
+if ~isempty(benchmarks), writetable(benchmarks,fullfile(out,"continuous_gpu_benchmark.csv")); end
 if options.PreflightOnly, return; end
 % Matched-coordinate terrain profiles at the full-LOLA discrete PSO winner.
 exportProfiles(cases{1}.masterCandidateIds,db,dem,out);
@@ -78,7 +116,8 @@ for d=1:2
     sf=dir(demFiles(d)); mf=dir(studies{d}.config.masterDatabaseFile);
     signature=struct("budget",options.Budget,"swarm",studies{d}.config.populationSize, ...
         "demPath",demFiles(d),"demBytes",sf.bytes,"demDate",sf.datenum, ...
-        "dbPath",studies{d}.config.masterDatabaseFile,"dbBytes",mf.bytes,"dbDate",mf.datenum);
+        "dbPath",studies{d}.config.masterDatabaseFile,"dbBytes",mf.bytes,"dbDate",mf.datenum, ...
+        "backend",options.Backend,"batchSize",options.BatchSize,"implementation","continuous_gpu_v1");
     for j=1:options.Runs
         seed=studies{d}.config.baseSeed+j-1;
         file=fullfile(target,sprintf("seed_%d.mat",seed));
@@ -90,7 +129,7 @@ for d=1:2
             record=a.record;
         else
             fprintf("%s continuous PSO seed %d\n",names(d),seed);
-            record=search(db{d},dem{d},seed,options.Budget,signature.swarm);
+            record=search(db{d},objectives{d},seed,options.Budget,signature.swarm,options.Backend);
             tmp=file+".tmp.mat"; save(tmp,"record","signature"); movefile(tmp,file,"f");
         end
         continuous{d}{j}=record;
@@ -103,12 +142,13 @@ if options.Budget==studies{1}.config.functionEvaluationBudget && options.Budget=
 end
 end
 
-function record=search(database,dem,seed,budget,swarm)
+function record=search(database,objective,seed,budget,swarm,backend)
 rng(seed,"twister"); fe=[]; bestJ=[];
 opt=optimoptions("particleswarm","SwarmSize",swarm,"MaxIterations",budget/swarm-1, ...
-    "MaxStallIterations",max(200,budget/swarm+1),"FunctionTolerance",0,"Display","iter","OutputFcn",@callback);
+    "MaxStallIterations",max(200,budget/swarm+1),"FunctionTolerance",0,"Display","iter","OutputFcn",@callback, ...
+    "UseVectorized",backend=="gpu","UseParallel",false);
 t=tic;
-[x,J,~,output]=particleswarm(@(z)optimization.continuousInformationObjective(z,database,dem), ...
+[x,J,~,output]=particleswarm(objective, ...
     6,repmat([-pi/2,-pi],1,3),repmat([pi/2,pi],1,3),opt);
 elapsed=toc(t);
 if output.funccount~=budget || ~isfinite(J) || J>=database.objective.infeasiblePenalty

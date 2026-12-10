@@ -7,7 +7,9 @@ param(
     [ValidateRange(120,18000)][int]$Budget = 18000,
     [switch]$PreflightOnly,
     [switch]$Smoke,
-    [switch]$VerifyDiscrete
+    [switch]$VerifyDiscrete,
+    [ValidateSet('gpu','cpu')][string]$Backend = 'gpu',
+    [ValidateRange(1,60)][int]$BatchSize = 60
 )
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).ProviderPath
@@ -26,6 +28,6 @@ try {
         & $MatlabExe -batch "setupProject; verifyFullResolutionStudy(OutputDirectory='$out/discrete_verification',MakePlots=false);"
         if ($LASTEXITCODE -ne 0) { throw 'Discrete campaign verification failed.' }
     }
-    & $MatlabExe -batch "setupProject; runContinuousDemStudy(OutputDirectory='$out',Runs=$Runs,Budget=$Budget,PreflightOnly=$pre);"
+    & $MatlabExe -batch "setupProject; runContinuousDemStudy(OutputDirectory='$out',Runs=$Runs,Budget=$Budget,PreflightOnly=$pre,Backend='$Backend',BatchSize=$BatchSize);"
     if ($LASTEXITCODE -ne 0) { throw "MATLAB exited with status $LASTEXITCODE" }
 } finally { Pop-Location }

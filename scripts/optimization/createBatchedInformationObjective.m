@@ -1,4 +1,4 @@
-function [objective,metadata] = createBatchedInformationObjective(database,device,batchSize,networkSizes)
+function [objective,metadata] = createBatchedInformationObjective(database,device,batchSize,networkSizes,geometryFcn)
 % CREATEBATCHEDINFORMATIONOBJECTIVE - Double-precision information score for discrete sensor networks.
 % 'gpu' uses MATLAB GPU arrayfun: one thread per network/object, with epochs
 % sequential within a thread. No CUDA compiler or custom MEX is required.
@@ -11,13 +11,21 @@ arguments
     device (1,1) string {mustBeMember(device,["cpu","gpu"])} = "gpu"
     batchSize (1,1) double {mustBeInteger,mustBePositive} = 60
     networkSizes (1,:) double {mustBeInteger,mustBePositive} = 3
+    geometryFcn = [] % optional continuous batch geometry provider
 end
-domain=database.config.domainComparison;
+dynamic=~isempty(geometryFcn);
+if dynamic
+    domain=struct("enforceSiteGroups",false);
+else
+    domain=database.config.domainComparison;
 assert(ismember(domain.domain,["global","clps","clps_fixed"]), ...
     "gpuInformation:Domain","Use a paper domain view.");
 assert(database.meta.measurementJacobianStorage=="on_demand", ...
     "gpuInformation:Storage","Use the existing on_demand database.");
-n=database.meta.numberOfCandidates; nt=database.meta.numberOfOptimizationEpochs;
+end
+n=database.meta.numberOfCandidates;
+if dynamic, n=batchSize*max(networkSizes); end
+nt=database.meta.numberOfOptimizationEpochs;
 no=database.meta.numberOfObjects; penalty=database.objective.infeasiblePenalty;
 assert(~isempty(networkSizes) && all(networkSizes<=n), ...
     "gpuInformation:NetworkSize","Configure at least one network size within the candidate count.");
@@ -48,9 +56,14 @@ for k=1:size(measurement,3)
     r=measurement(:,:,k); [~,flag]=chol(r);
     assert(flag==0 && isequal(r,r.'),"gpuInformation:Noise","Noise must be symmetric positive definite.");
 end
+if dynamic && perSiteNoise, error("gpuInformation:Noise","Continuous mode requires shared measurement noise."); end
+if dynamic
+    xyz=zeros(0,3);
+else
 lat=database.candidates.latitudesRad(:); lon=database.candidates.longitudesRad(:);
 radius=database.config.moon.radiusKm+database.candidates.sensorElevationsKm(:);
 xyz=double([radius.*cos(lat).*cos(lon),radius.*cos(lat).*sin(lon),radius.*sin(lat)]);
+end
 angle=database.config.moon.theta0Rad+2*pi/database.config.moon.siderealPeriodSeconds*database.tracking.times(:);
 cosine=cos(angle); sine=sin(angle);
 estimatedBytes=n*nt*no+8*(numel(prior)+numel(transitions)+numel(noise)+ ...
@@ -66,11 +79,15 @@ if device=="gpu"
     metadata.gpuName=string(g.Name); metadata.computeCapability=string(g.ComputeCapability);
     metadata.availableMemoryBefore=g.AvailableMemory;
 end
+if dynamic
+    availability=false(0,nt,no);
+else
 availability=false(n,nt,no);
 % Bound host read temporaries; preserve view-local ordering through the loader.
 for first=1:4096:n
     ids=(first:min(n,first+4095)).';
     availability(ids,:,:)=optimization.loadChunkedCandidateData(database,ids,"filteredAvailability");
+end
 end
 if device=="gpu"
     availability=gpuArray(availability); prior=gpuArray(prior);
@@ -84,6 +101,9 @@ end
 objective=@evaluate;
 
     function values=evaluate(networks)
+        if dynamic
+            values=evaluateContinuous(networks); return
+        end
         if iscolumn(networks) && ~ismember(1,networkSizes) && ismember(numel(networks),networkSizes)
             networks=networks.';
         end
@@ -108,7 +128,7 @@ objective=@evaluate;
             selected=rows(first:min(first+batchSize-1,numel(rows)));
             sites=networks(selected,:);
             if device=="gpu", sites=gpuArray(sites); end
-            byObject=scoreBatch(sites);
+            byObject=scoreBatch(sites,xyz,availability);
             scores=-sum(byObject.*weights,2);
             if device=="gpu", scores=gather(scores); end
             assert(all(isfinite(scores)),"gpuInformation:Numerics", ...
@@ -117,7 +137,30 @@ objective=@evaluate;
         end
     end
 
-    function byObject=scoreBatch(batchSites)
+    function values=evaluateContinuous(networks)
+        if iscolumn(networks), networks=networks.'; end
+        if size(networks,2)~=6, error("gpuInformation:Coordinates","Expected six coordinates per row."); end
+        valid=all(isfinite(networks),2) & all(abs(networks(:,1:2:end))<=pi/2,2);
+        for r=find(valid).'
+            lat=networks(r,1:2:end).'; lon=networks(r,2:2:end).';
+            unit=[cos(lat).*cos(lon),cos(lat).*sin(lon),sin(lat)];
+            valid(r)=size(unique(round(unit,12),"rows"),1)==3;
+        end
+        values=repmat(penalty,size(networks,1),1); rows=find(valid);
+        for first=1:batchSize:numel(rows)
+            selected=rows(first:min(first+batchSize-1,numel(rows)));
+            [batchXYZ,batchAvailability]=geometryFcn(networks(selected,:));
+            sites=reshape(1:3*numel(selected),3,[]).';
+            if device=="gpu", sites=gpuArray(sites); end
+            byObject=scoreBatch(sites,batchXYZ,batchAvailability);
+            scores=-sum(byObject.*weights,2);
+            if device=="gpu", scores=gather(scores); end
+            if any(~isfinite(scores)), error("gpuInformation:Numerics","Nonfinite continuous score."); end
+            values(selected)=scores;
+        end
+    end
+
+    function byObject=scoreBatch(batchSites,xyzData,gateData)
         % Pass only row and object indices to the kernel. Each thread reads
         % its sites from the parent batch, with no fixed sensor argument list.
         sensorCount=size(batchSites,2);
@@ -249,12 +292,12 @@ objective=@evaluate;
         p66 = 0.5*(t61*f61 + t62*f62 + t63*f63 + t64*f64 + t65*f65 + t66*f66 + t61*f61 + t62*f62 + t63*f63 + t64*f64 + t65*f65 + t66*f66 + noise(6,6,epoch,object)+noise(6,6,epoch,object));
         for sensor = 1:sensorCount
         site=batchSites(networkRow,sensor);
-        x = reference(1,epoch,object)-(xyz(site,1)*cosine(epoch)-xyz(site,2)*sine(epoch));
-        y = reference(2,epoch,object)-(xyz(site,1)*sine(epoch)+xyz(site,2)*cosine(epoch));
-        z = reference(3,epoch,object)-xyz(site,3);
+        x = reference(1,epoch,object)-(xyzData(site,1)*cosine(epoch)-xyzData(site,2)*sine(epoch));
+        y = reference(2,epoch,object)-(xyzData(site,1)*sine(epoch)+xyzData(site,2)*cosine(epoch));
+        z = reference(3,epoch,object)-xyzData(site,3);
         rho2=x*x+y*y; range2=rho2+z*z;
         if ~(rho2>0 && range2>0), score=NaN; return; end
-        if availability(site,epoch,object)
+        if gateData(site,epoch,object)
         rho=sqrt(rho2);
         h11=-y/rho2; h12=x/rho2; h13=0;
         h21=-x*z/(range2*rho); h22=-y*z/(range2*rho); h23=rho/range2;
