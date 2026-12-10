@@ -1,12 +1,12 @@
 function report=runContinuousDemStudy(options)
 % Paired global three-sensor PSO: 50 runs x 18000 FE per DEM by default.
-% Uses the completed discrete PSO campaigns, with no rebuilding or overwriting.
+% Reuses full LOLA discrete PSO; reruns synthetic discrete PSO under the common LOLA prior.
 arguments
     options.FullStudy (1,1) string = "results/paper_study_full_resolution"
     options.SyntheticStudy (1,1) string = "results/paper_study_global_25_100_no_surrogate"
     options.FullDem (1,1) string = "data/Full_Resolution_DEM.mat"
     options.SyntheticDem (1,1) string = "data/Synthetic_Lunar_DEM.mat"
-    options.OutputDirectory (1,1) string = "results/continuous_dem_comparison"
+    options.OutputDirectory (1,1) string = "results/continuous_dem_common_prior"
     options.Runs (1,1) double {mustBeInteger,mustBePositive} = 50
     options.Budget (1,1) double {mustBeInteger,mustBePositive} = 18000
     options.PreflightOnly (1,1) logical = false
@@ -20,6 +20,8 @@ db=cell(1,2); dem=cell(1,2); cases=cell(1,2); studies=cell(1,2);
 discrete={cell(1,options.Runs),cell(1,options.Runs)};
 objectives=cell(1,2);
 benchmarks=table();
+priorEffects=table(); nativePriorSame=true; syntheticView=[];
+priorSource=struct();
 for d=1:2
     a=load(fullfile(folders(d),"study.mat"),"study"); s=a.study; studies{d}=s;
     if s.status~="complete", error("continuous:Incomplete","Discrete campaign incomplete: %s",folders(d)); end
@@ -36,6 +38,10 @@ for d=1:2
         error("continuous:Protocol","Runs/budget must fit baseline and budget must exceed one whole swarm.");
     end
     a=load(fullfile(folders(d),cases{d}.name,"domain_manifest.mat"),"database"); candidates=a.database.candidates;
+    if ~isequaln(a.database.prior.initialCovariances,db{d}.prior.initialCovariances)
+        error("continuous:ManifestPrior","Saved domain and master initial covariances disagree.");
+    end
+    if d==2, syntheticView=a.database; end
     for j=1:options.Runs
         seed=s.config.baseSeed+j-1;
         a=load(fullfile(folders(d),cases{d}.name,sprintf("seed_%d",seed),"checkpoint.mat"),"record");
@@ -52,6 +58,22 @@ for d=1:2
     if abs(native-frozen)>1e-5*max(1,abs(frozen))
         error("continuous:Parity","Continuous evaluation disagrees with the discrete objective at identical coordinates.");
     end
+    if d==1
+        priorSource=struct("file",string(s.config.masterDatabaseFile),"covariance",db{1}.prior.initialCovariances);
+    else
+        nativePriorSame=isequaln(db{1}.prior.initialCovariances,db{2}.prior.initialCovariances);
+        % Control only the initial covariance; all trajectory/terrain data stay native.
+        db{2}.prior.initialCovariances=db{1}.prior.initialCovariances;
+        syntheticView.prior.initialCovariances=db{1}.prior.initialCovariances;
+    end
+    controlled=optimization.networkObjective(ids,db{d},"information");
+    controlledContinuous=optimization.continuousInformationObjective(reshape(xy.',1,[]),db{d},dem{d});
+    if abs(controlled-controlledContinuous)>1e-8*max(1,abs(controlled))
+        error("continuous:CommonPriorParity","Exact-grid mismatch under common prior.");
+    end
+    priorEffects=[priorEffects;table(names(d),native,controlled,controlled-native, ...
+        'VariableNames',{'DEM','NativePriorJ','CommonPriorJ','DeltaJ'})];
+    fprintf("%s common-LOLA-prior score at existing selected sites: %.10f (delta %.10f)\n",names(d),controlled,controlled-native);
     if options.Backend=="gpu"
         g=gpuDevice; fprintf("GPU: %s\n",g.Name);
         objectives{d}=createContinuousGpuObjective(db{d},dem{d},options.BatchSize);
@@ -91,9 +113,14 @@ if studies{1}.config.baseSeed~=studies{2}.config.baseSeed || studies{1}.config.p
     error("continuous:Protocol","Discrete seeds or swarm sizes differ.");
 end
 a=db{1}; b=db{2};
-samePrior=isequaln(a.prior,b.prior);
+[earthA,sunA]=optimization.selectEphemerides(a,a.tracking.times(:));
+[earthB,sunB]=optimization.selectEphemerides(b,b.tracking.times(:));
+samePrior=isequaln(a.prior.initialCovariances,b.prior.initialCovariances);
 sameTargets=isequaln(a.truth.optimizationStateHistories,b.truth.optimizationStateHistories) && ...
-    isequaln(a.tracking.times,b.tracking.times) && isequaln(a.tracking.referenceStateHistories,b.tracking.referenceStateHistories);
+    isequaln(a.tracking.times,b.tracking.times) && isequaln(a.tracking.referenceStateHistories,b.tracking.referenceStateHistories) && ...
+    isequaln(a.tracking.stateTransitionHistories,b.tracking.stateTransitionHistories) && ...
+    isequaln(a.tracking.processNoiseHistories,b.tracking.processNoiseHistories) && ...
+    isequaln(earthA,earthB) && isequaln(sunA,sunB);
 sameGrid=isequaln(a.candidates.latitudesRad,b.candidates.latitudesRad) && isequaln(a.candidates.longitudesRad,b.candidates.longitudesRad);
 sameModel=isequaln(a.config.terrain,b.config.terrain) && isequaln(a.config.visibility,b.config.visibility) && ...
     isequaln(a.config.moon,b.config.moon) && isequaln(a.estimation,b.estimation) && ...
@@ -101,14 +128,59 @@ sameModel=isequaln(a.config.terrain,b.config.terrain) && isequaln(a.config.visib
 provenance=table(["Prior";"Targets";"Grid";"Model"],[samePrior;sameTargets;sameGrid;sameModel], ...
     'VariableNames',{'Check','Identical'});
 writetable(provenance,fullfile(out,"provenance.csv")); disp(provenance);
-if ~all(provenance.Identical), warning("continuous:Provenance","Terrain-only attribution is confounded by differing baseline inputs; native runs use their own matched baseline."); end
-report=struct("provenance",provenance,"benchmark",benchmarks);
+if ~all(provenance.Identical), error("continuous:Provenance","Controlled comparison requires identical prior covariance, targets, grid and model."); end
+fprintf("Native initial covariances identical: %d; common full-LOLA covariance applied.\n",nativePriorSame);
+writetable(priorEffects,fullfile(out,"native_to_common_prior_scores.csv")); disp(priorEffects);
+report=struct("provenance",provenance,"benchmark",benchmarks,"priorEffects",priorEffects, ...
+    "priorSource",priorSource,"nativePriorSame",nativePriorSame);
 if ~isempty(benchmarks), writetable(benchmarks,fullfile(out,"continuous_gpu_benchmark.csv")); end
+% Build the corrected synthetic discrete objective only if a rerun is needed.
+if ~nativePriorSame || options.Budget~=studies{2}.config.functionEvaluationBudget
+    if options.Backend=="gpu"
+        discreteObjective=createBatchedInformationObjective(syntheticView,"gpu",options.BatchSize,3);
+    else
+        discreteObjective=@(ids)optimization.networkObjective(ids,syntheticView,"information");
+    end
+    probe=discrete{2}{1}.ids(:).';
+    expected=optimization.networkObjective(probe,syntheticView,"information");
+    observed=discreteObjective(probe);
+    if abs(expected-observed)>1e-8*max(1,abs(expected))
+        error("continuous:DiscreteGPUParity","Common-prior discrete CPU/GPU mismatch.");
+    end
+    fprintf("Common-prior synthetic discrete CPU/GPU parity error %.3g\n",abs(expected-observed));
+else
+    discreteObjective=[];
+end
 if options.PreflightOnly, return; end
+if ~isempty(discreteObjective)
+    target=fullfile(out,"Synthetic_discrete_common_prior"); if ~isfolder(target), mkdir(target); end
+    manifest=fullfile(folders(2),cases{2}.name,"domain_manifest.mat"); m=dir(manifest);
+    signature=struct("budget",options.Budget,"swarm",studies{2}.config.populationSize, ...
+        "manifest",manifest,"manifestBytes",m.bytes,"manifestDate",m.datenum, ...
+        "prior",priorSource,"backend",options.Backend,"batchSize",options.BatchSize, ...
+        "implementation","discrete_common_prior_v1");
+    for j=1:options.Runs
+        seed=studies{2}.config.baseSeed+j-1;
+        file=fullfile(target,sprintf("seed_%d.mat",seed));
+        if isfile(file)
+            saved=load(file,"record","signature");
+            if ~isequaln(saved.signature,signature) || saved.record.rawFE~=options.Budget || saved.record.seed~=seed
+                error("continuous:Resume","Incompatible common-prior discrete checkpoint %s.",file);
+            end
+            record=saved.record;
+        else
+            fprintf("Synthetic discrete common-LOLA-prior PSO seed %d\n",seed);
+            record=searchDiscrete(syntheticView,discreteObjective,seed,options.Budget,signature.swarm,options.Backend);
+            tmp=file+".tmp.mat"; save(tmp,"record","signature"); movefile(tmp,file,"f");
+        end
+        discrete{2}{j}=record;
+    end
+end
+clear discreteObjective syntheticView
 % Matched-coordinate terrain profiles at the full-LOLA discrete PSO winner.
 exportProfiles(cases{1}.masterCandidateIds,db,dem,out);
 if options.Budget~=studies{1}.config.functionEvaluationBudget || options.Budget~=studies{2}.config.functionEvaluationBudget
-    warning("continuous:Smoke","Short budget: continuous checkpoints only; no production comparison exported.");
+    warning("continuous:Smoke","Short budget: smoke checkpoints only; no production comparison exported.");
 end
 continuous={cell(1,options.Runs),cell(1,options.Runs)};
 for d=1:2
@@ -117,7 +189,8 @@ for d=1:2
     signature=struct("budget",options.Budget,"swarm",studies{d}.config.populationSize, ...
         "demPath",demFiles(d),"demBytes",sf.bytes,"demDate",sf.datenum, ...
         "dbPath",studies{d}.config.masterDatabaseFile,"dbBytes",mf.bytes,"dbDate",mf.datenum, ...
-        "backend",options.Backend,"batchSize",options.BatchSize,"implementation","continuous_gpu_v1");
+        "backend",options.Backend,"batchSize",options.BatchSize,"prior",priorSource, ...
+        "implementation","continuous_common_prior_v1");
     for j=1:options.Runs
         seed=studies{d}.config.baseSeed+j-1;
         file=fullfile(target,sprintf("seed_%d.mat",seed));
@@ -140,6 +213,23 @@ save(fullfile(out,"continuous_study.mat"),"report","-v7.3");
 if options.Budget==studies{1}.config.functionEvaluationBudget && options.Budget==studies{2}.config.functionEvaluationBudget
     exportComparison(continuous,discrete,db,dem,names,out,options.Budget);
 end
+end
+
+function record=searchDiscrete(database,objective,seed,budget,swarm,backend)
+rng(seed,"twister");
+problem=struct("nvars",3,"lb",ones(1,3),"ub",database.meta.numberOfCandidates*ones(1,3), ...
+    "infeasiblePenalty",database.objective.infeasiblePenalty);
+config=struct("optimizer","PSO","functionEvaluationBudget",budget,"populationSize",swarm, ...
+    "useVectorizedObjective",backend=="gpu","useParallel",false,"display","iter");
+tt=tic; result=optimization.runOptimizer(objective,problem,config); elapsed=toc(tt);
+ids=sort(round(result.x(:)));
+J=optimization.networkObjective(ids,database,"information");
+if result.solverFunctionEvaluations~=budget || abs(J-result.fval)>1e-8*max(1,abs(J))
+    error("continuous:DiscreteSearch","Incomplete common-prior discrete run or winner parity failure.");
+end
+xy=[database.candidates.latitudesRad(ids),database.candidates.longitudesRad(ids)];
+record=struct("seed",seed,"ids",ids,"xy",xy,"objective",J,"rawFE",result.solverFunctionEvaluations, ...
+    "runtimeSeconds",elapsed,"history",result.history);
 end
 
 function record=search(database,objective,seed,budget,swarm,backend)
