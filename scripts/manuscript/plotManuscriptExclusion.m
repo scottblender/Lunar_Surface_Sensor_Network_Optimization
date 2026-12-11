@@ -146,7 +146,7 @@ fig.PaperPosition = [0 0 figureWidth figureHeight];
 fig.PaperPositionMode = "manual";
 drawnow;
 setappdata(fig,"ManuscriptTypographyFinalized",true);
-exportManuscriptFigure(fig,string(outputFile),figureWidth,figureHeight,true);
+exportManuscriptReviewFigure(fig,string(outputFile),figureWidth,figureHeight);
 
 fprintf("Saved exclusion-constraint schematic:\n  %s\n",outputFile);
 files = string(outputFile); close(fig);
@@ -157,7 +157,7 @@ function exportImageEps(ax,outputFile,backgroundColor)
 fig = ancestor(ax,"figure");
 fig.Color = backgroundColor;
 fig.Units = "inches";
-exportManuscriptFigure(fig,string(outputFile),fig.Position(3),fig.Position(4),true);
+exportManuscriptReviewFigure(fig,string(outputFile),fig.Position(3),fig.Position(4));
 end
 
 function drawArrow2D(ax,startPoint,endPoint,color,lineWidth,headLength,headWidth,lineStyle)

@@ -40,5 +40,5 @@ end
 
 function file=exportPaper(fig,out,stem,height)
 file=fullfile(out,stem+".eps");
-exportManuscriptFigure(fig,file,7.5,height,true);
+exportManuscriptReviewFigure(fig,file,7.5,height);
 end

@@ -1,4 +1,4 @@
-function report = plotGeographicDesignDomains(databaseFile,demFile,outputDirectory)
+function report = plotGeographicDesignDomains(databaseFile,demFile,outputDirectory,manuscriptOnly)
 % PLOTGEOGRAPHICDESIGNDOMAINS Three rows: fixed CLPS, nearby, and global.
 % Uses the built paper_shared database, including its active polar-site choice.
 % Run setupProject first. No optimization or database rebuild is performed.
@@ -6,6 +6,7 @@ arguments
     databaseFile (1,1) string = ""
     demFile (1,1) string = ""
     outputDirectory (1,1) string = "figures/design_domains"
+    manuscriptOnly (1,1) logical = false
 end
 repoRoot = fileparts(fileparts(fileparts(mfilename("fullpath"))));
 databaseFile = resolvePlotInput(databaseFile, ...
@@ -152,9 +153,15 @@ report = struct("pngFile",fullfile(outputDirectory,"geographic_design_domains.pn
     "candidateCounts",counts,"displayedCounts",shown, ...
     "displayedMasterIds",{sampleIds},"activeSites",sites, ...
     "elevationLimitsKm",elevationLimits);
-exportManuscriptFigure(fig,report.epsFile,width,height);
-exportgraphics(fig,report.pngFile,"Resolution",300);
-exportgraphics(fig,report.pdfFile,"ContentType","image","Resolution",300);
+if manuscriptOnly
+    exportManuscriptReviewFigure(fig,report.epsFile,width,height);
+    report.pngFile=fullfile(outputDirectory,"review_png","geographic_design_domains.png");
+    report.pdfFile="";
+else
+    exportManuscriptFigure(fig,report.epsFile,width,height);
+    exportgraphics(fig,report.pngFile,"Resolution",300);
+    exportgraphics(fig,report.pdfFile,"ContentType","image","Resolution",300);
+end
 summary = table(domains.',counts,shown, ...
     'VariableNames',{'Domain','CandidateCount','DisplayedCount'});
 writetable(summary,fullfile(outputDirectory,"domain_candidate_counts.csv"));

@@ -94,7 +94,7 @@ text(axMoon,angleLabel(1),angleLabel(2),"\theta(t)", ...
     "HorizontalAlignment","center");
 
 
-exportManuscriptFigure(figMoon,string(moonCenteredFile),exportWidthInches,exportHeightInches,true);
+exportManuscriptReviewFigure(figMoon,string(moonCenteredFile),exportWidthInches,exportHeightInches);
 file=string(moonCenteredFile); close(figMoon);
 end
 
@@ -102,7 +102,7 @@ function exportImageEps(ax,outputFile,backgroundColor)
 fig = ancestor(ax,"figure");
 fig.Color = backgroundColor;
 fig.Units = "inches";
-exportManuscriptFigure(fig,string(outputFile),fig.Position(3),fig.Position(4),true);
+exportManuscriptReviewFigure(fig,string(outputFile),fig.Position(3),fig.Position(4));
 end
 
 function drawArrow2D(ax,startPoint,endPoint,color,lineWidth,headLength,headWidth,lineStyle)

@@ -117,7 +117,7 @@ function exportImageEps(ax,outputFile,backgroundColor)
 fig = ancestor(ax,"figure");
 fig.Color = backgroundColor;
 fig.Units = "inches";
-exportManuscriptFigure(fig,string(outputFile),fig.Position(3),fig.Position(4),true);
+exportManuscriptReviewFigure(fig,string(outputFile),fig.Position(3),fig.Position(4));
 end
 
 function drawArrow2D(ax,startPoint,endPoint,color,lineWidth,headLength,headWidth,lineStyle)

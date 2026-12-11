@@ -1,5 +1,5 @@
 function exportJournalFigure(fig,file,terrain)
-% Preserve explicit final-size layout. Export review PNG and vector EPS/PDF
+% Preserve explicit final-size layout. Export review PNG and EPS
 % (terrain texture is rasterized at high resolution).
 arguments
     fig (1,1) matlab.ui.Figure
@@ -26,10 +26,10 @@ drawnow;
 set(fig,"InvertHardcopy","off");
 if terrain
     print(fig,char(file),"-depsc","-opengl","-r600","-loose");
-    print(fig,char(fullfile(folder,stem+".pdf")),"-dpdf","-opengl","-r600");
+
 else
     print(fig,char(file),"-depsc","-painters","-loose");
-    print(fig,char(fullfile(folder,stem+".pdf")),"-dpdf","-painters");
+
 end
 review=fullfile(folder,"review_png"); if ~isfolder(review), mkdir(review); end
 print(fig,char(fullfile(review,stem+".png")),"-dpng","-r180");

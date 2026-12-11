@@ -16,7 +16,9 @@ for j=1:numel(sizes)
         elseif ~isequal(ids,q) || max(abs(values-v))>1e-8, error("manuscript:MC","Reference cohorts differ for N_s=%d.",n); end
     end
     if isempty(values)
-        file=fullfile(ctx.out,sprintf("global_mc_regenerated_n%d.mat",n));
+        cacheDir=fullfile(ctx.options.SearchDirectory,"global_mc_cache");
+        if ~isfolder(cacheDir), mkdir(cacheDir); end
+        file=fullfile(cacheDir,sprintf("global_mc_regenerated_n%d.mat",n));
         a=load(ctx.study.config.masterDatabaseFile,"database"); [views,~]=derivePaperDomains(a.database);
         selection=readtable(fullfile(ctx.options.FullStudy,cases.name(1),"selected_network.csv"));
         info=dir(ctx.study.config.masterDatabaseFile);

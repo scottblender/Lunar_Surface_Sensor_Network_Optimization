@@ -1,6 +1,5 @@
 function packageManuscriptAssets(ctx)
-% Single flat directory for copying EPS and TeX to Overleaf.
-% Also mirror the files the current manuscript references under results/.
+% Validate the flat manuscript deliverables and archive redundant exports.
 out=ctx.out;
 names=["reference_frame_moon_centered","reference_frame_sensor_centered","design_rso_family_mcrf_3d", ...
     "LOLA_Global_DEM","Synthetic_Lunar_DEM","angles_only_right_ascension_geometry", ...
@@ -16,53 +15,49 @@ for name=names
     info=dir(fullfile(out,name+".eps"));
     if isempty(info) || info.bytes==0, error("manuscript:MissingEPS","Missing %s.eps",name); end
 end
-% Complete copy/paste tables, one block per caption/label; individual fragments remain editable.
+% All individual table fragments referenced by the manuscript.
 fragments=["fe_budget_efficiency","independent_run_efficiency","clps_fixed_selection_table", ...
     "geographic_domain_comparison_table","global_network_sizes_table","postprocessed_performance_table", ...
     "dem_performance_comparison","continuous_discrete_performance","operational_spacecraft_performance","dem_catalog","three_dem_common_site_scores", ...
     "all_discrete_solver_results","all_discrete_tracking_results","operational_spacecraft_details"];
-captions=["Marginal efficiency by requested FE budget.","Discrepancies from the full 1,000-run sample and marginal efficiency.", ...
-    "Sequential selection of representative CLPS observers using the full LOLA DEM.", ...
-    "Comparison of the three-sensor geographic design domains using the full LOLA DEM.", ...
-    "Best global optimization objective by network size and solver using the full LOLA DEM.", ...
-    "Post-processed coverage and filter performance of the selected full LOLA networks.", ...
-    "Discrete network optimization performance using the full LOLA and synthetic DEMs.", ...
-    "Global three-sensor optimization performance by terrain model and placement formulation.", ...
-    "Representative spacecraft tracking performance of selected full LOLA networks.", ...
-    "Lunar DEM representations and median native grid spacings.", ...
-    "Common-site information-gain comparison under three DEM representations.", ...
-    "Complete discrete solver comparison.", "Complete discrete post-processed tracking comparison.", "Representative spacecraft metrics by network and object."];
-labels=["fe_budget_efficiency","independent_run_efficiency","clps_fixed_selection","geographic_domain_comparison", ...
-    "global_network_sizes","postprocessed_performance","dem_performance_comparison","continuous_discrete_performance", ...
-    "operational_spacecraft_performance","dem_catalog","three_dem_common_site_scores", ...
-    "all_discrete_solver_results","all_discrete_tracking_results","operational_spacecraft_details"];
-allFile=fullfile(out,"All_Manuscript_Tables.tex");
-fid=fopen(allFile,"w"); if fid<0, error("manuscript:Write","Cannot write table collection."); end
-clean=onCleanup(@()fclose(fid));
-for name=["synthetic_dem_features","optimizer_parameters","ekf_parameters"]
-    fprintf(fid,"%s\n\n",fileread(fullfile(out,name+".tex")));
+tables=["synthetic_dem_features","optimizer_parameters","ekf_parameters",fragments];
+for name=tables
+    info=dir(fullfile(out,name+".tex"));
+    if isempty(info) || info.bytes==0, error("manuscript:MissingTable","Missing %s.tex",name); end
 end
-for k=1:numel(fragments)
-    text=fileread(fullfile(out,fragments(k)+".tex"));
-    fprintf(fid,"%s\n","\begin{table}[htbp]","\centering","\small","\caption{"+captions(k)+"}","\label{tab:"+labels(k)+"}",text,"\end{table}","");
+for name=names
+    info=dir(fullfile(out,"review_png",name+".png"));
+    if isempty(info) || info.bytes==0, error("manuscript:MissingPreview","Missing %s.png",name); end
 end
-clear clean
-% Compatibility with current LaTeX paths, without changing the source.
-sub=fullfile(out,"results"); if ~isfolder(sub), mkdir(sub); end
-for name=names(13:end)
-    for extension=[".eps",".pdf"]
-        file=fullfile(out,name+extension);
-        if ~isfile(file), error("manuscript:MissingFigure","Missing %s",file); end
-        copyfile(file,sub);
+
+% Older runners produced duplicate PDFs, an aggregate TeX file and a nested
+% results directory. CSV/XLSX diagnostics are useful locally but not in Overleaf.
+% Preserve these in a timestamped archive outside the submission folder.
+[~,outputName]=fileparts(out);
+parent=fileparts(out); if strlength(parent)==0, parent="."; end
+archiveRoot=fullfile(parent,"archive");
+items=dir(out); extras=string.empty(1,0);
+for k=1:numel(items)
+    name=string(items(k).name);
+    if items(k).isdir
+        if name=="results", extras(end+1)=name; end
+    else
+        [~,~,ext]=fileparts(name);
+        if ismember(lower(ext),[".pdf",".csv",".xlsx",".png"]) || name=="All_Manuscript_Tables.tex"
+            extras(end+1)=name;
+        end
     end
 end
-for name=fragments, copyfile(fullfile(out,name+".tex"),sub); end
-% Data for inspection; no results prose is generated.
-writetable(ctx.full,fullfile(out,"full_lola_study_summary.csv"));
-writetable(ctx.best,fullfile(out,"full_lola_best_cases.csv"));
-writetable(ctx.perf,fullfile(out,"continuous_discrete_performance.csv"));
-writetable(ctx.runs,fullfile(out,"continuous_discrete_runs.csv"));
-review=table(names(:),repmat("Pending visual review",numel(names),1),'VariableNames',{'Figure','ReviewStatus'});
-writetable(review,fullfile(out,"figure_review_manifest.csv"));
-fprintf("Generated %d EPS files and %d tables; visual review is pending.\n",numel(names),numel(fragments)+3);
+if ~isempty(extras)
+    if ~isfolder(archiveRoot), mkdir(archiveRoot); end
+    archiveDir=fullfile(archiveRoot,outputName+"_auxiliary_"+string(datetime("now",Format="yyyyMMdd_HHmmss_SSS")));
+    if isfolder(archiveDir), archiveDir=string(tempname(archiveRoot)); end
+    mkdir(archiveDir);
+    for name=extras
+        [ok,msg]=movefile(fullfile(out,name),fullfile(archiveDir,name));
+        if ~ok, error("manuscript:Archive","Could not archive %s: %s",name,msg); end
+    end
+    fprintf("Archived non-submission exports: %s\n",archiveDir);
+end
+fprintf("Ready for Overleaf: %d EPS figures, %d individual TeX tables, %d review PNGs.\n",numel(names),numel(tables),numel(names));
 end

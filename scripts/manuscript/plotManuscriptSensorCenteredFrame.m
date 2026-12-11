@@ -104,7 +104,7 @@ text(axSensor,rhoLabel(1),rhoLabel(2),"\rho_R", ...
     "HorizontalAlignment","center");
 
 
-exportManuscriptFigure(figSensor,string(sensorCenteredFile),exportWidthInches,exportHeightInches,true);
+exportManuscriptReviewFigure(figSensor,string(sensorCenteredFile),exportWidthInches,exportHeightInches);
 file=string(sensorCenteredFile); close(figSensor);
 end
 
@@ -112,7 +112,7 @@ function exportImageEps(ax,outputFile,backgroundColor)
 fig = ancestor(ax,"figure");
 fig.Color = backgroundColor;
 fig.Units = "inches";
-exportManuscriptFigure(fig,string(outputFile),fig.Position(3),fig.Position(4),true);
+exportManuscriptReviewFigure(fig,string(outputFile),fig.Position(3),fig.Position(4));
 end
 
 function drawArrow2D(ax,startPoint,endPoint,color,lineWidth,headLength,headWidth,lineStyle)
