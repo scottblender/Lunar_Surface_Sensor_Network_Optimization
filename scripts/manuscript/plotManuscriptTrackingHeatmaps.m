@@ -1,9 +1,15 @@
 function plotManuscriptTrackingHeatmaps(rms,observable,objects,networks,out,file)
-fig=figure("Visible","off","Color","w"); clean=onCleanup(@()close(fig));
-layout=tiledlayout(fig,2,1,"TileSpacing","compact","Padding","compact");
-ax=nexttile(layout); imagesc(ax,log10(max(rms,realmin))); colormap(ax,turbo); cb=colorbar(ax); cb.Label.String="log_{10} position RMSE (m)";
-xticks(ax,1:numel(networks)); xticklabels(ax,networks); xtickangle(ax,25); yticks(ax,1:numel(objects)); yticklabels(ax,objects); title(ax,"Position estimation error");
-ax=nexttile(layout); imagesc(ax,observable,[0 100]); colormap(ax,parula); cb=colorbar(ax); cb.Label.String="Observable epochs (%)";
-xticks(ax,1:numel(networks)); xticklabels(ax,networks); xtickangle(ax,25); yticks(ax,1:numel(objects)); yticklabels(ax,objects); title(ax,"Observation coverage");
-exportManuscriptFigure(fig,fullfile(out,file),8.0,max(5.5,.25*numel(objects)+3.5),true);
+% Logarithmic color mapping with physical RMSE tick labels (not log values).
+[fig,L]=journalFigure(2,1,6.5,4.7+(numel(objects)>8)*1.8); clean=onCleanup(@()close(fig));
+networks=replace(string(networks),["Fixed CLPS","clps","global"],["Fixed","CLPS","Global"]);
+positive=rms(isfinite(rms)&rms>0); if isempty(positive), error("journal:RMSE","No positive values."); end
+lo=floor(log10(min(positive))); hi=ceil(log10(max(positive))); if hi==lo, hi=lo+1; end
+show=1:numel(objects); if numel(objects)>10, show=1:2:numel(objects); end
+ax=nexttile(L); imagesc(ax,log10(max(rms,realmin)),[lo hi]); colormap(ax,turbo); cb=colorbar(ax);
+cb.Ticks=lo:hi; cb.TickLabels=compose("%.3g",10.^(lo:hi)); cb.Label.String="Position RMSE (m)"; cb.FontSize=8; 
+xticks(ax,1:numel(networks)); xticklabels(ax,[]); yticks(ax,show); yticklabels(ax,objects(show)); journalAxes(ax);
+ax=nexttile(L); imagesc(ax,observable,[0 100]); colormap(ax,turbo); cb=colorbar(ax); cb.Ticks=0:25:100; cb.Label.String="Observable epochs (%)"; cb.FontSize=8;
+xticks(ax,1:numel(networks)); xticklabels(ax,networks); xtickangle(ax,0); yticks(ax,show); yticklabels(ax,objects(show)); journalAxes(ax);
+xlabel(L,"Design domain and network size");
+exportJournalFigure(fig,fullfile(out,file),true);
 end

@@ -11,13 +11,13 @@ a=load(ctx.study.config.masterDatabaseFile,"database"); c=a.database.config;
 [az2,h2,~,e2]=digitalElevationModel.buildMaximumTerrainHorizonDatabase(lat,lon,syn,c.terrain.maximumRangeKm,c.terrain.rangeStepKm,c.terrain.horizonAzimuthStepRad,c.moon.radiusKm);
 [az3,h3,~,e3]=digitalElevationModel.buildMaximumTerrainHorizonDatabase(lat,lon,rev,c.terrain.maximumRangeKm,c.terrain.rangeStepKm,c.terrain.horizonAzimuthStepRad,c.moon.radiusKm);
 if ~isequal(az,az2,az3), error("manuscript:Horizon","Horizon azimuth grids differ."); end
-fig=figure("Visible","off","Color","w"); clean=onCleanup(@()close(fig));
-layout=tiledlayout(fig,2,2,"TileSpacing","compact","Padding","compact");
-ax=nexttile(layout); bar(ax,[e2(:) e3(:) e1(:)]); xlabel(ax,"Observer"); ylabel(ax,"Elevation (km)"); legend(ax,["Synthetic","Revised synthetic","Full LOLA"],"Location","best");
+[fig,layout]=journalFigure(2,2,6.5,4.5); clean=onCleanup(@()close(fig)); c=journalColors();
+ax=nexttile(layout); b=bar(ax,[e2(:) e3(:) e1(:)]); b(1).FaceColor=c(1,:); b(2).FaceColor=c(2,:); b(3).FaceColor=[.15 .15 .15]; xlabel(ax,"Observer"); ylabel(ax,"Elevation (km)"); journalAxes(ax);
 for j=1:numel(lat)
-    ax=nexttile(layout); plot(ax,rad2deg(az),rad2deg(h2(j,:)),"--",rad2deg(az),rad2deg(h3(j,:)),"-.",rad2deg(az),rad2deg(h1(j,:)),"-",LineWidth=1.3);
+    ax=nexttile(layout); hold(ax,"on"); h(1)=plot(ax,rad2deg(az),rad2deg(h2(j,:)),"--",Color=c(1,:),LineWidth=1.2); h(2)=plot(ax,rad2deg(az),rad2deg(h3(j,:)),"-.",Color=c(2,:),LineWidth=1.2); h(3)=plot(ax,rad2deg(az),rad2deg(h1(j,:)),"-",Color=[.15 .15 .15],LineWidth=1.2);
     title(ax,sprintf("Observer %d (%.1f, %.1f deg)",j,rad2deg(lat(j)),mod(rad2deg(lon(j))+180,360)-180));
-    xlabel(ax,"Azimuth (deg)"); ylabel(ax,"Horizon (deg)"); grid(ax,"on");
+    xlabel(ax,"Azimuth (deg)"); ylabel(ax,"Horizon (deg)"); xlim(ax,[0 360]); xticks(ax,0:90:360); journalAxes(ax);
 end
-exportManuscriptFigure(fig,fullfile(out,"dem_profile_comparison.eps"),7.5,5.0,true);
+lg=legend(h,["Synthetic","Revised synthetic","Full LOLA"],Orientation="horizontal",Box="off"); lg.Layout.Tile="north"; lg.FontSize=8;
+exportJournalFigure(fig,fullfile(out,"dem_profile_comparison.eps"));
 end

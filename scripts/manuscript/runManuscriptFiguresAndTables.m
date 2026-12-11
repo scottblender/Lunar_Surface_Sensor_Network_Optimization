@@ -2,7 +2,7 @@ function ctx=runManuscriptFiguresAndTables(outputDirectory)
 % Every manuscript asset is reproducible through the individual calls below.
 % Edit or comment out any call, or use loadManuscriptInputs and call one function.
 arguments
-    outputDirectory (1,1) string = "results/overleaf_upload"
+    outputDirectory (1,1) string = "results/overleaf_review"
 end
 previousVisibility=get(groot,"DefaultFigureVisible");
 cleanup=onCleanup(@()set(groot,"DefaultFigureVisible",previousVisibility));
@@ -29,6 +29,15 @@ plotManuscriptClpsConvergence(ctx);
 plotManuscriptGlobalConvergence(ctx);
 plotManuscriptGlobalPolarLocations(ctx);
 plotManuscriptMonteCarlo(ctx);
+plotManuscriptMonteCarloBySize(ctx);
+plotManuscriptGlobalNetworkBoxplots(ctx);
+plotManuscriptDiminishingReturns(ctx);
+plotManuscriptClpsPolarLocations(ctx);
+for solver=["GA","PSO","ABC"]
+    for hemisphere=["south","north"]
+        plotManuscriptGlobalPolarBySolver(ctx,solver,hemisphere);
+    end
+end
 plotManuscriptDesignTracking(ctx);
 operational=evaluateManuscriptOperationalNetworks(ctx);
 plotManuscriptOperationalTracking(ctx,operational);
@@ -49,6 +58,9 @@ writeManuscriptDomainComparison(ctx);
 writeManuscriptNetworkSizes(ctx);
 writeManuscriptFilterPerformance(ctx);
 writeManuscriptOperationalPerformance(ctx,operational);
+writeManuscriptOperationalDetails(ctx,operational);
+writeManuscriptAllSolverResults(ctx);
+writeManuscriptAllTrackingResults(ctx);
 writeManuscriptDemCatalog(ctx);
 writeManuscriptThreeDemScores(ctx);
 writeManuscriptDemPerformance(ctx);
