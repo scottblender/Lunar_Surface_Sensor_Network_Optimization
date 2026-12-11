@@ -19,15 +19,16 @@ for j=1:2
     networks{j}=unique(xy,"rows");
 end
 limits=[min(cellfun(@(v)min(v,[],"all"),z)) max(cellfun(@(v)max(v,[],"all"),z))];
-[fig,layout]=journalFigure(3,1,6.5,6.5); clean=onCleanup(@()close(fig));
+[fig,layout]=journalFigure(3,1,6.5,7.1); clean=onCleanup(@()close(fig));
 for k=1:3
     ax=nexttile(layout); imagesc(ax,[-180 180],[-90 90],z{k},limits); axis(ax,"xy"); axis(ax,"image"); hold(ax,"on"); colormap(ax,turbo);
-    scatter(ax,mod(ctx.anchors.LongitudeDeg+180,360)-180,ctx.anchors.LatitudeDeg,18,"w","o","LineWidth",.9);
-    scatter(ax,networks{1}(:,2),networks{1}(:,1),24,"m","s",LineWidth=1.0);
-    scatter(ax,networks{2}(:,2),networks{2}(:,1),28,"k","+",LineWidth=1.3);
+    a=scatter(ax,mod(ctx.anchors.LongitudeDeg+180,360)-180,ctx.anchors.LatitudeDeg,24,"o",MarkerFaceColor="w",MarkerEdgeColor=[.15 .15 .15],LineWidth=.8);
+    b=scatter(ax,networks{1}(:,2),networks{1}(:,1),24,"m","s",LineWidth=1.0);
+    h=scatter(ax,networks{2}(:,2),networks{2}(:,1),28,"k","+",LineWidth=1.3);
     title(ax,names(k)); xticks(ax,-180:60:180); yticks(ax,-90:45:90); journalAxes(ax); if k<3, xticklabels(ax,[]); end
 end
 cb=colorbar(ax); cb.Layout.Tile="east"; cb.Label.String="Elevation (km)";
 xlabel(layout,"East longitude (deg)"); ylabel(layout,"Latitude (deg)"); cb.FontSize=8;
+lg=legend([a b h],["CLPS reference","Synthetic winner","LOLA winner"],Orientation="horizontal",Box="off"); lg.Layout.Tile="north"; lg.FontSize=8;
 exportJournalFigure(fig,fullfile(ctx.out,"three_dem_geographic_comparison.eps"),true);
 end

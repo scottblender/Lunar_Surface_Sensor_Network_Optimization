@@ -1,7 +1,8 @@
 function plotManuscriptTrackingHeatmaps(rms,observable,objects,networks,out,file)
 % Logarithmic color mapping with physical RMSE tick labels (not log values).
-[fig,L]=journalFigure(2,1,6.5,4.7+(numel(objects)>8)*1.8); clean=onCleanup(@()close(fig));
-networks=replace(string(networks),["Fixed CLPS","clps","global"],["Fixed","CLPS","Global"]);
+[fig,L]=journalFigure(2,1,6.5,5.1+(numel(objects)>8)*1.8); clean=onCleanup(@()close(fig));
+networks=replace(string(networks),["Fixed CLPS","clps","global","Global"],["Fixed","CLPS","G","G"]);
+networks=replace(networks,"G ","G");
 positive=rms(isfinite(rms)&rms>0); if isempty(positive), error("journal:RMSE","No positive values."); end
 lo=floor(log10(min(positive))); hi=ceil(log10(max(positive))); if hi==lo, hi=lo+1; end
 show=1:numel(objects); if numel(objects)>10, show=1:2:numel(objects); end
@@ -10,6 +11,6 @@ cb.Ticks=lo:hi; cb.TickLabels=compose("%.3g",10.^(lo:hi)); cb.Label.String="Posi
 xticks(ax,1:numel(networks)); xticklabels(ax,[]); yticks(ax,show); yticklabels(ax,objects(show)); journalAxes(ax);
 ax=nexttile(L); imagesc(ax,observable,[0 100]); colormap(ax,turbo); cb=colorbar(ax); cb.Ticks=0:25:100; cb.Label.String="Observable epochs (%)"; cb.FontSize=8;
 xticks(ax,1:numel(networks)); xticklabels(ax,networks); xtickangle(ax,0); yticks(ax,show); yticklabels(ax,objects(show)); journalAxes(ax);
-xlabel(L,"Design domain and network size");
+xlabel(L,"Network (G = global; number = observers)");
 exportJournalFigure(fig,fullfile(out,file),true);
 end

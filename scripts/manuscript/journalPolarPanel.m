@@ -20,10 +20,11 @@ for rr=[1/3 2/3 1]
     plot3(ax,rr*sind(th),rr*cosd(th),2*ones(size(th)),":",Color=[.38 .38 .38],LineWidth=.4);
 end
 rad=(selected(:,1)+90)/90; if north, rad=(90-selected(:,1))/90; end
-scatter3(ax,rad.*sind(selected(:,2)),rad.*cosd(selected(:,2)),3*ones(size(rad)),13,[.76 .12 .12],"filled",MarkerEdgeColor="w",LineWidth=.35);
+scatter3(ax,rad.*sind(selected(:,2)),rad.*cosd(selected(:,2)),3*ones(size(rad)),max(6,13-0.07*numel(rad)),[.76 .12 .12],"filled",MarkerEdgeColor="w",LineWidth=.35);
 for lon0=[0 90 180 270]
-    text(ax,1.12*sind(lon0),1.12*cosd(lon0),4,sprintf("%d°",lon0),FontName="Arial",FontSize=7, ...
-        HorizontalAlignment="center",VerticalAlignment="middle");
+    align="center"; if lon0==90, align="left"; elseif lon0==270, align="right"; end
+    text(ax,1.09*sind(lon0),1.12*cosd(lon0),4,string(lon0)+char(176),FontName="Arial",FontSize=7, ...
+        HorizontalAlignment=align,VerticalAlignment="middle",Interpreter="tex",Clipping="off");
 end
 view(ax,2); axis(ax,"equal"); axis(ax,"off"); xlim(ax,[-1.25 1.25]); ylim(ax,[-1.25 1.25]);
 end

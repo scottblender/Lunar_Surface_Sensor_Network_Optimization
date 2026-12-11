@@ -15,8 +15,9 @@ if ~isempty(layouts)
     if numel(ax)>1
         tiles=arrayfun(@(a)a.Layout.Tile,ax); [~,order]=sort(tiles); ax=ax(order);
         for k=1:numel(ax)
-            text(ax(k),.02,1.015,"("+string(char(96+k))+")",Units="normalized",FontSize=9,FontName="Arial", ...
-                FontWeight="normal",VerticalAlignment="bottom",Clipping="off");
+            t=ax(k).Title; label="("+string(char(96+k))+")";
+            if isempty(t.String), t.String=label; else, t.String=label+"  "+string(t.String); end
+            t.FontName="Arial"; t.FontSize=9; t.FontWeight="normal";
         end
     end
 end
