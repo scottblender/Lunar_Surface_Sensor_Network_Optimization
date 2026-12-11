@@ -1,0 +1,57 @@
+function writeManuscriptSyntheticFeatures(out)
+% Editable static manuscript table; preserve definitions and source citations.
+if ~isfolder(out), mkdir(out); end
+lines=["\begin{table*}[htbp]";
+    "    \centering";
+    "    \caption{Dominant lunar peaks and large depressions included in the synthetic DEM.}";
+    "    \label{tab:synthetic_dem_features}";
+    "    \footnotesize";
+    "    \setlength{\tabcolsep}{3.0pt}";
+    "    \renewcommand{\arraystretch}{0.86}";
+    "    \begin{tabular}{lrrrrrr}";
+    "        \toprule";
+    "        \multicolumn{7}{l}{\textit{Lunar peaks}} \\";
+    "        \textbf{Feature} &";
+    "        \textbf{Diam.} &";
+    "        \textbf{Lat.} &";
+    "        \textbf{Lon.} &";
+    "        \textbf{Max Elev.} &";
+    "        \textbf{Mean Elev.} &";
+    "        \textbf{Min Elev.} \\";
+    "        & \textbf{(km)} & \textbf{(deg)} & \textbf{(deg)} & \textbf{(km)} & \textbf{(km)} & \textbf{(km)} \\";
+    "        \midrule";
+    "        Mons Dieter & 20.41 & 5.00 & 120.30 & 0.292 & -1.085 & -1.956 \\";
+    "        Mons Ganau & 13.49 & 4.79 & 120.59 & 0.170 & -0.663 & -1.432 \\";
+    "        Mons Andr\'{e} & 10.52 & 5.18 & 120.56 & -0.441 & -1.032 & -1.738 \\";
+    "        Mons Ardeshir & 7.10 & 5.03 & 121.04 & -1.407 & -1.580 & -1.800 \\";
+    "        Mons Dilip & 1.37 & 5.58 & 120.87 & -1.973 & -1.973 & -1.973 \\";
+    "        Mons Cabeus & 43.00 & -83.67 & -36.16 & 5.308 & 1.866 & -1.058 \\";
+    "        Mons Malapert & 67.00 & -85.98 & -1.67 & 4.809 & 1.004 & -2.735 \\";
+    "        Mons Mouton & 130.00 & -84.60 & 31.00 & 6.363 & 2.543 & -1.794 \\";
+    "        Mons Amundsen & 38.00 & -82.57 & 75.71 & 3.824 & 2.942 & 1.153 \\";
+    "        \midrule";
+    "        \multicolumn{7}{l}{\textit{Large depressions}} \\";
+    "        \textbf{Feature} &";
+    "        \textbf{Diameter} &";
+    "        \textbf{Center Lat.} &";
+    "        \textbf{Center Lon.} &";
+    "        \textbf{Center Elev.} &";
+    "        \textbf{Rim Mean Elev.} &";
+    "        \textbf{Depth} \\";
+    "        & \textbf{(km)} & \textbf{($^\circ$)} & \textbf{($^\circ$)} & \textbf{(km)} & \textbf{(km)} & \textbf{(km)} \\";
+    "        \midrule";
+    "        Mare Frigoris & 1446.41 & 57.59 & 359.99 & -2.627 & -1.581 & 1.045 \\";
+    "        Mare Imbrium & 1145.53 & 34.72 & 345.09 & -2.335 & -1.538 & 0.797 \\";
+    "        Mare Australe & 996.84 & -47.77 & 91.99 & 0.896 & -1.164 & -2.060 \\";
+    "        Mare Tranquillitatis & 875.75 & 8.35 & 30.83 & -0.961 & -1.524 & -0.562 \\";
+    "        Mare Fecunditatis & 840.35 & -7.83 & 53.67 & -2.220 & -1.348 & 0.873 \\";
+    "        Mare Nubium & 714.50 & -20.59 & 342.71 & -2.287 & -1.490 & 0.798 \\";
+    "        Mare Serenitatis & 674.28 & 27.29 & 18.36 & -2.533 & -1.879 & 0.654 \\";
+    "        Mare Crisium & 555.92 & 16.18 & 59.10 & -3.564 & -1.346 & 2.218 \\";
+    "        Hertzsprung & 536.37 & 1.37 & 231.34 & 0.860 & 4.720 & 3.860 \\";
+    "        Apollo & 524.23 & -35.69 & 208.52 & -5.467 & -1.448 & 4.019 \\";
+    "        \bottomrule";
+    "    \end{tabular}";
+    "\end{table*}"];
+writelines(lines,fullfile(out,"synthetic_dem_features.tex"));
+end
