@@ -1,0 +1,32 @@
+function plotManuscriptThreeDemGeography(ctx)
+% Compare the same locations, color scale and physical elevation datum.
+paths=[ctx.options.SyntheticDem,ctx.options.UpscaledDem,ctx.options.FullDem];
+names=["Original synthetic","Revised synthetic","Full LOLA"];
+[lon,lat]=meshgrid(-180:.5:180,-90:.5:90); z=cell(1,3);
+for k=1:3
+    [dem,~]=digitalElevationModel.loadTriaxialLunarDem(paths(k));
+    z{k}=dem(deg2rad(lat),mod(deg2rad(lon),2*pi));
+end
+% Compare the full-LOLA and original-synthetic winning networks at common locations.
+networks=cell(1,2); sources=[ctx.options.SyntheticStudy,ctx.options.FullStudy]; summaries={ctx.syn,ctx.full};
+for j=1:2
+    t=summaries{j}; xy=zeros(0,2);
+    for d=["clps_fixed","clps","global"]
+        r=t(t.domain==d & t.networkSize==3,:); [~,i]=min(r.objective);
+        selected=readtable(fullfile(sources(j),r.name(i),"selected_network.csv"));
+        xy=[xy; selected.LatitudeDeg,mod(selected.LongitudeDeg+180,360)-180];
+    end
+    networks{j}=unique(xy,"rows");
+end
+limits=[min(cellfun(@(v)min(v,[],"all"),z)) max(cellfun(@(v)max(v,[],"all"),z))];
+fig=figure("Visible","off","Color","w"); clean=onCleanup(@()close(fig)); layout=tiledlayout(fig,3,1,"TileSpacing","compact");
+for k=1:3
+    ax=nexttile(layout); imagesc(ax,[-180 180],[-90 90],z{k},limits); axis(ax,"xy"); hold(ax,"on"); colormap(ax,turbo);
+    scatter(ax,mod(ctx.anchors.LongitudeDeg+180,360)-180,ctx.anchors.LatitudeDeg,18,"w","o","LineWidth",.9);
+    scatter(ax,networks{1}(:,2),networks{1}(:,1),24,"m","s",LineWidth=1.0);
+    scatter(ax,networks{2}(:,2),networks{2}(:,1),28,"k","+",LineWidth=1.3);
+    title(ax,names(k)); xlabel(ax,"East longitude (deg)"); ylabel(ax,"Latitude (deg)");
+end
+cb=colorbar(ax); cb.Layout.Tile="east"; cb.Label.String="Elevation (km)";
+exportManuscriptFigure(fig,fullfile(ctx.out,"three_dem_geographic_comparison.eps"),7.5,7.5,true);
+end
