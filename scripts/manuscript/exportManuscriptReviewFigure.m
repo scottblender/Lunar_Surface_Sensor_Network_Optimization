@@ -1,7 +1,25 @@
 function exportManuscriptReviewFigure(fig,outputFile,widthInches,heightInches)
-% Legacy manuscript artwork: EPS for Overleaf, PNG for visual review.
-exportManuscriptFigure(fig,outputFile,widthInches,heightInches,false);
+% Scale legacy artwork for its actual printed placement, rather than the
+% size of the source canvas. Retain already larger manually placed labels.
 [folder,stem]=fileparts(string(outputFile));
+placement=5.4;
+if startsWith(stem,["reference_frame_","angles_only_"]), placement=2.65;
+elseif stem=="geographic_design_domains", placement=4.6;
+elseif stem=="Exclusion_Constraint_Schematic", placement=4.6;
+end
+if ~isappdata(fig,"ManuscriptTypographyFinalized") || ~getappdata(fig,"ManuscriptTypographyFinalized")
+    applyManuscriptTypography(fig,string(outputFile),widthInches);
+    setappdata(fig,"ManuscriptTypographyFinalized",true);
+end
+minimum=9.5*widthInches/placement;
+% Manually positioned geographic inset is sized separately in its generator.
+if stem~="geographic_design_domains"
+    for obj=reshape(findall(fig,"-property","FontSize"),1,[])
+        if isprop(obj,"FontUnits"), obj.FontUnits="points"; end
+        obj.FontSize=max(obj.FontSize,minimum);
+    end
+end
+exportManuscriptFigure(fig,outputFile,widthInches,heightInches,false);
 review=fullfile(folder,"review_png");
 if ~isfolder(review), mkdir(review); end
 print(fig,char(fullfile(review,stem+".png")),"-dpng","-r180");

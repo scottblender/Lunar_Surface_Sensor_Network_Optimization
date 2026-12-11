@@ -23,7 +23,7 @@ rad=(selected(:,1)+90)/90; if north, rad=(90-selected(:,1))/90; end
 scatter3(ax,rad.*sind(selected(:,2)),rad.*cosd(selected(:,2)),3*ones(size(rad)),max(6,13-0.07*numel(rad)),[.76 .12 .12],"filled",MarkerEdgeColor="w",LineWidth=.35);
 for lon0=[0 90 180 270]
     align="center"; if lon0==90, align="left"; elseif lon0==270, align="right"; end
-    text(ax,1.09*sind(lon0),1.12*cosd(lon0),4,string(lon0)+char(176),FontName="Arial",FontSize=7, ...
+    text(ax,1.09*sind(lon0),1.12*cosd(lon0),4,string(lon0)+char(176),FontName="Arial",FontSize=9.5, ...
         HorizontalAlignment=align,VerticalAlignment="middle",Interpreter="tex",Clipping="off");
 end
 view(ax,2); axis(ax,"equal"); axis(ax,"off"); xlim(ax,[-1.25 1.25]); ylim(ax,[-1.25 1.25]);

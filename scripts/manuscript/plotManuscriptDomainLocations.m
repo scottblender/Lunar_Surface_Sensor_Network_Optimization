@@ -2,7 +2,7 @@ function plotManuscriptDomainLocations(ctx)
 % Geographic domain winners, undistorted equirectangular maps, common scale.
 [dem,~]=digitalElevationModel.loadTriaxialLunarDem(ctx.options.FullDem);
 [lon,lat]=meshgrid(0:0.5:360,-90:0.5:90); z=dem(deg2rad(lat),mod(deg2rad(lon),2*pi));
-[fig,L]=journalFigure(3,1,6.5,6.7); clean=onCleanup(@()close(fig));
+[fig,L]=journalFigure(3,1,6.5,7.2); clean=onCleanup(@()close(fig));
 r=ctx.best(ctx.best.networkSize==3,:); labels=["Fixed CLPS","100-km CLPS","Global"]; c=journalColors();
 for k=1:3
     ax=nexttile(L); imagesc(ax,[0 360],[-90 90],z,[-10 12]); axis(ax,"xy"); axis(ax,"image"); hold(ax,"on"); colormap(ax,gray);
@@ -13,6 +13,6 @@ for k=1:3
     if k<3, xticklabels(ax,[]); end
 end
 xlabel(L,"East longitude (deg)"); ylabel(L,"Latitude (deg)"); cb=colorbar(ax); cb.Layout.Tile="east"; cb.Label.String="Elevation (km)"; cb.FontSize=8;
-lg=legend([a b],["Active CLPS reference site","Selected network"],Orientation="horizontal",Box="off"); lg.Layout.Tile="north"; lg.FontSize=8;
+lg=legend([a b],["CLPS reference","Selected network"],Orientation="horizontal",Box="off"); lg.Layout.Tile="north"; lg.FontSize=8;
 exportJournalFigure(fig,fullfile(ctx.out,"full_lola_domain_locations.eps"),true);
 end

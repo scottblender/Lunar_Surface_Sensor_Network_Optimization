@@ -19,7 +19,7 @@ for j=1:2
     networks{j}=unique(xy,"rows");
 end
 limits=[min(cellfun(@(v)min(v,[],"all"),z)) max(cellfun(@(v)max(v,[],"all"),z))];
-[fig,layout]=journalFigure(3,1,6.5,7.1); clean=onCleanup(@()close(fig));
+[fig,layout]=journalFigure(3,1,6.5,7.4); clean=onCleanup(@()close(fig));
 for k=1:3
     ax=nexttile(layout); imagesc(ax,[-180 180],[-90 90],z{k},limits); axis(ax,"xy"); axis(ax,"image"); hold(ax,"on"); colormap(ax,turbo);
     a=scatter(ax,mod(ctx.anchors.LongitudeDeg+180,360)-180,ctx.anchors.LatitudeDeg,24,"o",MarkerFaceColor="w",MarkerEdgeColor=[.15 .15 .15],LineWidth=.8);

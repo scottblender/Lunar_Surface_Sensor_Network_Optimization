@@ -3,7 +3,7 @@ function plotInfo=plotManuscriptSingleDemMap(ctx,demFile,stem)
 [dem,~]=digitalElevationModel.loadTriaxialLunarDem(demFile,1737.4,24,48);
 [lon,lat]=meshgrid(0:.5:360,-90:.5:90);
 z=double(dem(deg2rad(lat),deg2rad(lon)));
-[fig,L]=journalFigure(1,1,6.5,3.55); clean=onCleanup(@()close(fig));
+[fig,L]=journalFigure(1,1,6.5,3.75); clean=onCleanup(@()close(fig));
 ax=nexttile(L); imagesc(ax,[0 360],[-90 90],z,[-10 12]);
 axis(ax,"xy"); axis(ax,"image"); colormap(ax,turbo(256));
 xlabel(ax,"East longitude (deg)"); ylabel(ax,"Latitude (deg)");

@@ -2,7 +2,7 @@ function plotManuscriptMonteCarloBySize(ctx)
 % One size-matched reference distribution per panel, with the three solver
 % nominal values shown as horizontal lines; independent vertical scales.
 refs=loadManuscriptGlobalMonteCarlo(ctx); sizes=unique(ctx.full.networkSize(ctx.full.domain=="global"));
-[fig,L]=journalFigure(2,3,6.5,5.1); clean=onCleanup(@()close(fig)); c=journalColors();
+[fig,L]=journalFigure(3,2,6.5,6.8); clean=onCleanup(@()close(fig)); c=journalColors();
 solvers=["GA","PSO","ABC"]; styles=["-","--",":"];
 for n=sizes(:).'
     ax=nexttile(L); hold(ax,"on");

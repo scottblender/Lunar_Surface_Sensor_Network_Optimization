@@ -17,9 +17,19 @@ if ~isempty(layouts)
         for k=1:numel(ax)
             t=ax(k).Title; label="("+string(char(96+k))+")";
             if isempty(t.String), t.String=label; else, t.String=label+"  "+string(t.String); end
-            t.FontName="Arial"; t.FontSize=9; t.FontWeight="normal";
+            t.FontName="Arial"; t.FontSize=12; t.FontWeight="normal";
         end
     end
+end
+% Consistent print-sized text in legends, colorbars and shared axis labels.
+for L=reshape(layouts,1,[])
+    L.XLabel.FontSize=12; L.YLabel.FontSize=12;
+end
+for lg=reshape(findall(fig,"Type","legend"),1,[])
+    lg.FontName="Arial"; lg.FontSize=10.5;
+end
+for cb=reshape(findall(fig,"Type","colorbar"),1,[])
+    cb.FontName="Arial"; cb.FontSize=10.5; cb.Label.FontSize=11.5;
 end
 drawnow;
 % Prevent text from being clipped by the page edge.

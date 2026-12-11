@@ -1,7 +1,7 @@
 function plotManuscriptContinuousLocations(ctx)
 % Gray: selected coordinates from all independent runs; red: overall best network.
 a=load(fullfile(ctx.options.ContinuousStudy,"continuous_study.mat"),"report"); r=a.report;
-[fig,layout]=journalFigure(2,2,6.5,5.0); clean=onCleanup(@()close(fig));
+[fig,layout]=journalFigure(2,2,6.5,5.6); clean=onCleanup(@()close(fig));
 names=["Full LOLA","Synthetic"]; forms=["Discrete","Continuous"];
 for d=1:2
     for j=1:2

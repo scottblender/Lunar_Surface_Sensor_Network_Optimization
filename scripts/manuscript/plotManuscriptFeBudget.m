@@ -5,7 +5,7 @@ labels=["Mean final objective","Mean runtime per run (s)","Mean distance IQR (km
 values=[t.MeanFinalObjective,t.MeanSolverSecondsPerRun,t.MeanIQRKm,t.Efficiency];
 for k=1:numel(labels)
     ax=nexttile(layout);
-    plotSeries(ax,t.RequestedFE,values(:,k),"Requested FE per run",labels(k));
+    plotSeries(ax,t.RequestedFE/1000,values(:,k),"FE per run (thousands)",labels(k)); xticks(ax,[6 12 18 24 30]); xlim(ax,[5 31]); yl=ylim(ax); ylim(ax,yl+[-1 1]*.04*diff(yl));
     stylePanel(ax);
     if k==4, yline(ax,0,":"); end
 end
@@ -16,7 +16,7 @@ end
 function [fig,layout,cleanup]=paperLayout(rows,columns,height)
 fig=figure("Visible","off","Color","white","Units","inches","Position",[1 1 7.5 height]);
 cleanup=onCleanup(@()close(fig));
-layout=tiledlayout(fig,rows,columns,"TileSpacing","compact","Padding","compact");
+layout=tiledlayout(fig,rows,columns,"TileSpacing","loose","Padding","loose");
 end
 
 function plotSeries(ax,x,y,xLabel,yLabel)

@@ -4,7 +4,7 @@ function plotManuscriptMonteCarlo(ctx)
 refs=loadManuscriptGlobalMonteCarlo(ctx);
 r=refs{find(cellfun(@(a)a.size==3,refs),1)}.objectives;
 three=ctx.best(ctx.best.networkSize==3,:);
-[fig,L]=journalFigure(1,3,6.5,2.95); closeFig=onCleanup(@()close(fig));
+[fig,L]=journalFigure(1,3,6.5,3.4); closeFig=onCleanup(@()close(fig));
 c=journalColors(); labels=["Fixed CLPS","100-km CLPS","Global"];
 limits=[min([r(:);three.objective])-0.5 max([r(:);three.objective])+0.5];
 for k=1:3
@@ -15,7 +15,7 @@ for k=1:3
     xlim(ax,[.45 1.55]); ylim(ax,limits); xticks(ax,1); xticklabels(ax,labels(k)); journalAxes(ax);
     if k>1, yticklabels(ax,[]); end
 end
-ylabel(L,"Objective, J"); lg=legend([b h],["Global random networks (1,000)","Best discrete network"],Orientation="horizontal",Box="off");
+ylabel(L,"Objective, J"); lg=legend([b h],["Random global networks","Best discrete network"],Orientation="horizontal",Box="off");
 lg.Layout.Tile="north"; lg.FontSize=8;
 exportJournalFigure(fig,fullfile(ctx.out,"global_monte_carlo_comparison.eps"));
 end

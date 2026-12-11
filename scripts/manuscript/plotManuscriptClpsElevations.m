@@ -4,7 +4,7 @@ anchors=ctx.anchors; out=ctx.out;
 [dem2,~]=digitalElevationModel.loadTriaxialLunarDem(ctx.options.UpscaledDem);
 [dem3,~]=digitalElevationModel.loadTriaxialLunarDem(ctx.options.FullDem); dem={dem1,dem2,dem3};
 distance=(-100:0.25:100).'; R=1737.4; n=height(anchors); data=table();
-[fig,layout]=journalFigure(ceil(n/2),2,6.5,5.8); clean=onCleanup(@()close(fig));
+[fig,layout]=journalFigure(ceil(n/2),2,6.5,6.5); clean=onCleanup(@()close(fig));
 colors=[.17 .42 .70;.80 .39 .10;.12 .14 .16]; styles=["--","-.","-"]; h=gobjects(3,1);
 for k=1:n
     phi=deg2rad(anchors.LatitudeDeg(k)); lam=deg2rad(anchors.LongitudeDeg(k)); delta=distance/R;

@@ -3,10 +3,10 @@ t=readtable(fullfile(ctx.options.SearchDirectory,"independent_run_summary.csv"))
 [fig,layout,cleanup]=paperLayout(3,2,7.8); %#ok<ASGLU>
 x=t.IndependentRuns;
 ax=nexttile(layout);
-plotSeries(ax,x,t.MeanFinalObjective,"Independent runs","Mean final objective"); stylePanel(ax);
+plotSeries(ax,x,t.MeanFinalObjective,"Independent runs","Mean final objective"); xlabel(ax,""); stylePanel(ax);
 ax=nexttile(layout);
-plotSeries(ax,x,t.CumulativeSolverSeconds/3600,"Independent runs","Cumulative solver time (h)"); stylePanel(ax);
-labels=["Median distance (km)","Upper distance quartile (km)","Distance IQR (km)"];
+plotSeries(ax,x,t.CumulativeSolverSeconds/3600,"Independent runs","Total solver time (h)"); xlabel(ax,""); stylePanel(ax);
+labels=["Median distance (km)","Distance Q_{0.75} (km)","Distance IQR (km)"];
 variables=["MedianKm","Q75Km","IQRKm"];
 style=publicationPlotStyle();
 colors=[style.blueColor;style.orangeColor;style.greenColor];
@@ -19,10 +19,11 @@ for k=1:numel(variables)
         plot(ax,x,values(observers.Observer==observer),markers(observer), ...
             "Color",colors(observer,:),"MarkerSize",4,"LineWidth",1.3);
     end
-    xlabel(ax,"Independent runs"); ylabel(ax,labels(k));
+    xlabel(ax,""); ylabel(ax,labels(k));
     setRunTicks(ax,x);
     stylePanel(ax);
 end
+xlabel(ax,"Independent runs");
 key=legend(ax,["Observer 1","Observer 2","Observer 3"],"Box","off");
 key.Layout.Tile=6;
 file=exportPaper(fig,out,"independent_run_comparison",7.8);
@@ -32,7 +33,7 @@ end
 function [fig,layout,cleanup]=paperLayout(rows,columns,height)
 fig=figure("Visible","off","Color","white","Units","inches","Position",[1 1 7.5 height]);
 cleanup=onCleanup(@()close(fig));
-layout=tiledlayout(fig,rows,columns,"TileSpacing","compact","Padding","compact");
+layout=tiledlayout(fig,rows,columns,"TileSpacing","loose","Padding","loose");
 end
 
 function plotSeries(ax,x,y,xLabel,yLabel)
@@ -45,13 +46,13 @@ end
 function setRunTicks(ax,x)
 ax.XScale="log";
 xticks(ax,x);
-xticklabels(ax,string(x));
+labels=string(x); labels(x==1000)="1k"; xticklabels(ax,labels); xtickangle(ax,0); xlim(ax,[15 1250]);
 end
 
 function stylePanel(ax)
 ax.TickDir="out";
 ax.Box="off";
-grid(ax,"on");
+grid(ax,"on"); yl=ylim(ax); ylim(ax,yl+[-1 1]*.04*diff(yl));
 end
 
 function file=exportPaper(fig,out,stem,height)

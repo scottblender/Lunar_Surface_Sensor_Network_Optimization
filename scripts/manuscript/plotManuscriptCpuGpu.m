@@ -21,7 +21,7 @@ end
 function [fig,layout,cleanup]=paperLayout(rows,columns,height)
 fig=figure("Visible","off","Color","white","Units","inches","Position",[1 1 7.5 height]);
 cleanup=onCleanup(@()close(fig));
-layout=tiledlayout(fig,rows,columns,"TileSpacing","compact","Padding","compact");
+layout=tiledlayout(fig,rows,columns,"TileSpacing","loose","Padding","loose");
 end
 
 function plotSeries(ax,x,y,xLabel,yLabel)

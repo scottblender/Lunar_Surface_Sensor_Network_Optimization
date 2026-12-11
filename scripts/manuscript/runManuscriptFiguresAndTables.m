@@ -39,6 +39,7 @@ for solver=["GA","PSO","ABC"]
     end
 end
 plotManuscriptDesignTracking(ctx);
+plotManuscriptRsoGeometryPerformance(ctx);
 operational=evaluateManuscriptOperationalNetworks(ctx);
 plotManuscriptOperationalTracking(ctx,operational);
 % Supplemental terrain sensitivity and continuous formulation.

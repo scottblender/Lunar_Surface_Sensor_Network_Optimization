@@ -1,7 +1,7 @@
 function plotManuscriptContinuousConvergence(ctx)
 % Median best-so-far objective and IQR from the completed common-prior runs.
 t=readtable(fullfile(ctx.options.ContinuousStudy,"continuous_discrete_convergence.csv"),TextType="string");
-[fig,layout]=journalFigure(1,2,6.5,2.8); clean=onCleanup(@()close(fig));
+[fig,layout]=journalFigure(1,2,6.5,3.2); clean=onCleanup(@()close(fig));
 colors=[.17 .42 .70;.80 .39 .10]; styles=["--","-"];
 for d=["LOLA","Synthetic"]
     ax=nexttile(layout); hold(ax,"on"); grid(ax,"on");

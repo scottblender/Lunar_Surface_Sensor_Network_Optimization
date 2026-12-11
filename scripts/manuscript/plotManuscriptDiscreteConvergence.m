@@ -1,6 +1,6 @@
 function plotManuscriptDiscreteConvergence(ctx,domain,sizes,file)
 % Each curve is the median best-so-far objective; shaded area is the run IQR.
-if numel(sizes)==1, [fig,layout]=journalFigure(1,1,6.5,2.8); else, [fig,layout]=journalFigure(3,2,6.5,6.0); end
+if numel(sizes)==1, [fig,layout]=journalFigure(1,1,6.5,3.0); else, [fig,layout]=journalFigure(3,2,6.5,6.6); end
 clean=onCleanup(@()close(fig)); colors=journalColors();
 solvers=["GA","PSO","ABC"]; labels=["GA","PSO","ABCO"]; styles=["-","--",":"];
 budget=ctx.study.config.functionEvaluationBudget; swarm=ctx.study.config.populationSize;
