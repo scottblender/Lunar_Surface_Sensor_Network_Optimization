@@ -16,7 +16,7 @@ for name=names
     if isempty(info) || info.bytes==0, error("manuscript:MissingEPS","Missing %s.eps",name); end
 end
 % The paper includes table bodies inline; MATLAB writes the copyable blocks as text.
-required=["manuscript_table_latex.txt","operational_spacecraft_orbits.pdf"];
+required="manuscript_table_latex.txt";
 for name=required
     info=dir(fullfile(out,name));
     if isempty(info) || info.bytes==0
@@ -41,9 +41,8 @@ for k=1:numel(items)
         if name=="results", extras(end+1)=name; end
     else
         [~,~,ext]=fileparts(name);
-        if name~="operational_spacecraft_orbits.pdf" && ...
-                (ismember(lower(ext),[".pdf",".csv",".xlsx",".png"]) || ...
-                 ismember(name,manuscriptLegacyTableFiles()))
+        if ismember(lower(ext),[".pdf",".csv",".xlsx",".png"]) || ...
+                ismember(name,manuscriptLegacyTableFiles())
             extras(end+1)=name;
         end
     end
@@ -59,7 +58,7 @@ if ~isempty(extras)
     end
     fprintf("Archived non-submission exports: %s\n",archiveDir);
 end
-fprintf("Generated %d EPS figures, the operational orbit PDF, %d review PNGs, and manuscript_table_latex.txt.\n",numel(names),numel(names));
+fprintf("Generated %d EPS figures, %d review PNGs, and manuscript_table_latex.txt.\n",numel(names),numel(names));
 end
 
 function names=manuscriptLegacyTableFiles()

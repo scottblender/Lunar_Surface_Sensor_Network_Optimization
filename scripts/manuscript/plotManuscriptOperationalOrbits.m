@@ -74,9 +74,6 @@ for k=1:height(catalog)
     end
 end
 epsFile=fullfile(ctx.out,"operational_spacecraft_orbits.eps");
-pdfFile=fullfile(ctx.out,"operational_spacecraft_orbits.pdf");
 exportJournalFigure(fig,epsFile);
-% The manuscript includes the PDF directly so it can compile without EPS conversion.
-print(fig,char(pdfFile),"-dpdf","-painters");
-info=struct("catalog",catalog,"epsFile",epsFile,"pdfFile",pdfFile);
+info=struct("catalog",catalog,"epsFile",epsFile);
 end
