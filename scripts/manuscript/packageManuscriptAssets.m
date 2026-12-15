@@ -8,22 +8,20 @@ names=["reference_frame_moon_centered","reference_frame_sensor_centered","design
     "full_lola_domain_locations","clps_dem_elevation_profiles","dem_profile_comparison", ...
     "continuous_discrete_convergence","continuous_discrete_locations", ...
     "Synthetic_Lunar_DEM_Revised","clps_discrete_convergence","global_discrete_convergence","global_discrete_polar_locations", ...
-    "global_monte_carlo_comparison","rso_geometry_performance","design_rso_tracking_performance","operational_spacecraft_tracking","three_dem_geographic_comparison", ...
+    "global_monte_carlo_comparison","rso_geometry_performance","design_rso_tracking_performance","operational_spacecraft_tracking","operational_spacecraft_orbits","three_dem_geographic_comparison", ...
     "global_monte_carlo_by_size","global_network_boxplots","global_diminishing_returns","clps_polar_frequency", ...
     "global_polar_ga_south","global_polar_ga_north","global_polar_pso_south","global_polar_pso_north","global_polar_abc_south","global_polar_abc_north"];
 for name=names
     info=dir(fullfile(out,name+".eps"));
     if isempty(info) || info.bytes==0, error("manuscript:MissingEPS","Missing %s.eps",name); end
 end
-% All individual table fragments referenced by the manuscript.
-fragments=["fe_budget_efficiency","independent_run_efficiency","clps_fixed_selection_table", ...
-    "geographic_domain_comparison_table","global_network_sizes_table","postprocessed_performance_table", ...
-    "dem_performance_comparison","continuous_discrete_performance","operational_spacecraft_performance","dem_catalog","three_dem_common_site_scores", ...
-    "all_discrete_solver_results","all_discrete_tracking_results","operational_spacecraft_details"];
-tables=["synthetic_dem_features","optimizer_parameters","ekf_parameters",fragments];
-for name=tables
-    info=dir(fullfile(out,name+".tex"));
-    if isempty(info) || info.bytes==0, error("manuscript:MissingTable","Missing %s.tex",name); end
+% The paper includes table bodies inline; MATLAB writes the copyable blocks as text.
+required=["manuscript_table_latex.txt","operational_spacecraft_orbits.pdf"];
+for name=required
+    info=dir(fullfile(out,name));
+    if isempty(info) || info.bytes==0
+        error("manuscript:MissingOutput","Missing or empty %s.",name);
+    end
 end
 for name=names
     info=dir(fullfile(out,"review_png",name+".png"));
@@ -43,7 +41,9 @@ for k=1:numel(items)
         if name=="results", extras(end+1)=name; end
     else
         [~,~,ext]=fileparts(name);
-        if ismember(lower(ext),[".pdf",".csv",".xlsx",".png"]) || name=="All_Manuscript_Tables.tex"
+        if name~="operational_spacecraft_orbits.pdf" && ...
+                (ismember(lower(ext),[".pdf",".csv",".xlsx",".png"]) || ...
+                 ismember(name,manuscriptLegacyTableFiles()))
             extras(end+1)=name;
         end
     end
@@ -59,5 +59,17 @@ if ~isempty(extras)
     end
     fprintf("Archived non-submission exports: %s\n",archiveDir);
 end
-fprintf("Ready for Overleaf: %d EPS figures, %d individual TeX tables, %d review PNGs.\n",numel(names),numel(tables),numel(names));
+fprintf("Generated %d EPS figures, the operational orbit PDF, %d review PNGs, and manuscript_table_latex.txt.\n",numel(names),numel(names));
+end
+
+function names=manuscriptLegacyTableFiles()
+% Archive only table fragments written by earlier releases.
+names=["synthetic_dem_features","optimizer_parameters","ekf_parameters", ...
+    "fe_budget_efficiency","independent_run_efficiency","clps_fixed_selection_table", ...
+    "geographic_domain_comparison_table","global_network_sizes_table", ...
+    "postprocessed_performance_table","operational_spacecraft_performance", ...
+    "operational_spacecraft_details","all_discrete_solver_results", ...
+    "all_discrete_tracking_results","dem_catalog","three_dem_common_site_scores", ...
+    "dem_performance_comparison","continuous_discrete_performance", ...
+    "All_Manuscript_Tables"]+".tex";
 end

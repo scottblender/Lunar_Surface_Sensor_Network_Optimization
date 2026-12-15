@@ -42,30 +42,14 @@ plotManuscriptDesignTracking(ctx);
 plotManuscriptRsoGeometryPerformance(ctx);
 operational=evaluateManuscriptOperationalNetworks(ctx);
 plotManuscriptOperationalTracking(ctx,operational);
+operationalOrbits=plotManuscriptOperationalOrbits(ctx);
 % Supplemental terrain sensitivity and continuous formulation.
 plotManuscriptThreeDemGeography(ctx);
 plotManuscriptClpsElevations(ctx);
 plotManuscriptTerrainHorizons(ctx);
 plotManuscriptContinuousConvergence(ctx);
 plotManuscriptContinuousLocations(ctx);
-% TABLES: static model definitions and results.
-writeManuscriptSyntheticFeatures(out);
-writeManuscriptOptimizerSettings(out);
-writeManuscriptEkfSettings(out);
-writeManuscriptFeEfficiency(ctx);
-writeManuscriptRunEfficiency(ctx);
-writeManuscriptFixedClps(ctx);
-writeManuscriptDomainComparison(ctx);
-writeManuscriptNetworkSizes(ctx);
-writeManuscriptFilterPerformance(ctx);
-writeManuscriptOperationalPerformance(ctx,operational);
-writeManuscriptOperationalDetails(ctx,operational);
-writeManuscriptAllSolverResults(ctx);
-writeManuscriptAllTrackingResults(ctx);
-writeManuscriptDemCatalog(ctx);
-writeManuscriptThreeDemScores(ctx);
-writeManuscriptDemPerformance(ctx);
-writeManuscriptContinuousPerformance(ctx);
+% Print paste-ready LaTeX and retain a text copy outside the manuscript inputs.
+printManuscriptTables(ctx,operational,operationalOrbits.catalog);
 packageManuscriptAssets(ctx);
-fprintf("All manuscript EPS figures and LaTeX tables: %s\n",out);
 end

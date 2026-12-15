@@ -17,7 +17,7 @@ lines=["\begin{table}[htbp]";
     "        RA and Dec noise & Independent zero-mean Gaussian errors with standard deviation 1 arcsec in each angle \\";
     "        Acceleration process-noise intensity & $q_a=10^{-15}~\mathrm{km}^2/\mathrm{s}^3$ \\";
     "        EKF evaluation grid & 600 s over 72 h, with 432 post-initial epochs \\";
-    "        Initial state perturbation & $\mathbf L_0[1,-1,0.5,0.25,-0.25,0.125]^{T}$, where $\mathbf L_0\mathbf L_0^{T}=\mathbf P_0$ and $\mathbf L_0$ is the lower Cholesky factor \\";
+    "        Initial state perturbation & $\mathbf L_0\mathbf d/\|\mathbf d\|_2$, where $\mathbf d=[1,-1,0.5,0.25,-0.25,0.125]^T$ and $\mathbf L_0\mathbf L_0^T=\mathbf P_0$ is the lower Cholesky factorization \\";
     "        Information normalization & $1~\mathrm{km}$ and $10^{-3}~\mathrm{km/s}$ per position and velocity component, respectively \\";
     "        RSO weights & Equal weights over the 20 design RSOs \\";
     "        \bottomrule";
