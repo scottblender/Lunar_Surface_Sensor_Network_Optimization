@@ -55,7 +55,9 @@ for k=1:numel(names)
     blocks(k)="% BEGIN TABLE ROWS: "+name+newline+rows+newline+ ...
         "% END TABLE ROWS: "+name;
 end
-latex=strjoin(blocks,newline+newline)+newline;
+% Use a string scalar so concatenation preserves both line breaks.
+lineBreak=string(newline);
+latex=strjoin(blocks,lineBreak+lineBreak)+lineBreak;
 outputFile=fullfile(ctx.out,"manuscript_table_latex.txt");
 fid=fopen(outputFile,"wt","n","UTF-8");
 if fid<0
