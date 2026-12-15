@@ -1,14 +1,23 @@
-function ctx=runManuscriptFiguresAndTables(outputDirectory)
+function ctx=runManuscriptFiguresAndTables(outputDirectory,subset)
 % Every manuscript asset is reproducible through the individual calls below.
 % Edit or comment out any call, or use loadManuscriptInputs and call one function.
 arguments
     outputDirectory (1,1) string = "results/overleaf_review"
+    subset (1,1) string {mustBeMember(subset,["all","tracking"])} = "all"
 end
 previousVisibility=get(groot,"DefaultFigureVisible");
 cleanup=onCleanup(@()set(groot,"DefaultFigureVisible",previousVisibility));
 set(groot,"DefaultFigureVisible","off");
 ctx=loadManuscriptInputs(OutputDirectory=outputDirectory);
 out=ctx.out;
+if subset=="tracking"
+    plotManuscriptRsoPopulation(ctx);
+    plotManuscriptDesignTracking(ctx);
+    plotManuscriptOperationalOrbits(ctx);
+    operational=evaluateManuscriptOperationalNetworks(ctx);
+    plotManuscriptOperationalTracking(ctx,operational);
+    return
+end
 % FIGURES: reference frames, orbit population, global terrain, measurement geometry.
 plotManuscriptMoonCenteredFrame(out);
 plotManuscriptSensorCenteredFrame(out);

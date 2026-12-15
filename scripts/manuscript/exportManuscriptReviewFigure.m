@@ -1,4 +1,4 @@
-function exportManuscriptReviewFigure(fig,outputFile,widthInches,heightInches)
+function outputFile=exportManuscriptReviewFigure(fig,outputFile,widthInches,heightInches)
 % Scale legacy artwork for its actual printed placement, rather than the
 % size of the source canvas. Retain already larger manually placed labels.
 [folder,stem]=fileparts(string(outputFile));
@@ -19,6 +19,8 @@ if stem~="geographic_design_domains"
         obj.FontSize=max(obj.FontSize,minimum);
     end
 end
+stem=manuscriptFigureNames(stem);
+outputFile=fullfile(folder,stem+".eps");
 exportManuscriptFigure(fig,outputFile,widthInches,heightInches,false);
 review=fullfile(folder,"review_png");
 if ~isfolder(review), mkdir(review); end

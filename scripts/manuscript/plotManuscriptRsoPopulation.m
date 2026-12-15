@@ -123,12 +123,12 @@ for objectIndex = 1:numberOfObjects
     ax.ZAxis.Exponent = 0;
 
     if objectIndex == representativeObjectIndex
-        xlabel(ax,"x_R");
-        ylabel(ax,"y_R");
-        zlabel(ax,"z_R");
-        ax.XLabel.FontSize = 30;
-        ax.YLabel.FontSize = 30;
-        ax.ZLabel.FontSize = 30;
+        xlabel(ax,"x_R (10^{3} km)");
+        ylabel(ax,"y_R (10^{3} km)");
+        zlabel(ax,"z_R (10^{3} km)");
+        ax.XLabel.FontSize = 24;
+        ax.YLabel.FontSize = 24;
+        ax.ZLabel.FontSize = 24;
         ax.XLabel.FontWeight = "bold";
         ax.YLabel.FontWeight = "bold";
         ax.ZLabel.FontWeight = "bold";
@@ -144,7 +144,7 @@ end
 outputFile = fullfile(outputDirectory,"design_rso_family_mcrf_3d.eps");
 % Preserve the explicitly tuned RSO-family typography during EPS export.
 setappdata(fig,"ManuscriptTypographyFinalized",true);
-exportManuscriptReviewFigure(fig,string(outputFile),figureWidth,figureHeight);
+outputFile=exportManuscriptReviewFigure(fig,string(outputFile),figureWidth,figureHeight);
 
 plotInfo = struct();
 plotInfo.figure = [];

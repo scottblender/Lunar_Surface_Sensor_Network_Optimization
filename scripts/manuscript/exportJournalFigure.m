@@ -1,4 +1,4 @@
-function exportJournalFigure(fig,file,terrain)
+function file=exportJournalFigure(fig,file,terrain)
 % Preserve explicit final-size layout. Export review PNG and EPS
 % (terrain texture is rasterized at high resolution).
 arguments
@@ -7,6 +7,8 @@ arguments
     terrain (1,1) logical=false
 end
 [folder,stem]=fileparts(file);
+stem=manuscriptFigureNames(stem);
+file=fullfile(folder,stem+".eps");
 if ~isfolder(folder), mkdir(folder); end
 % Lowercase panel letters required for multipart figures.
 layouts=findall(fig,"Type","tiledlayout");

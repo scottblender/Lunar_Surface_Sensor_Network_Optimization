@@ -104,7 +104,7 @@ text(axSensor,rhoLabel(1),rhoLabel(2),"\rho_R", ...
     "HorizontalAlignment","center");
 
 
-exportManuscriptReviewFigure(figSensor,string(sensorCenteredFile),exportWidthInches,exportHeightInches);
+sensorCenteredFile=exportManuscriptReviewFigure(figSensor,string(sensorCenteredFile),exportWidthInches,exportHeightInches);
 file=string(sensorCenteredFile); close(figSensor);
 end
 

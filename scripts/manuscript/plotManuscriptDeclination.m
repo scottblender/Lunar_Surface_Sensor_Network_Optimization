@@ -109,15 +109,15 @@ text(axDec,angleLabel(1),angleLabel(2),"\delta_k", ...
     "HorizontalAlignment","center");
 
 
-exportImageEps(axDec,declinationFile,backgroundColor);
+declinationFile=exportImageEps(axDec,declinationFile,backgroundColor);
 file=string(declinationFile); close(figDec);
 end
 
-function exportImageEps(ax,outputFile,backgroundColor)
+function outputFile=exportImageEps(ax,outputFile,backgroundColor)
 fig = ancestor(ax,"figure");
 fig.Color = backgroundColor;
 fig.Units = "inches";
-exportManuscriptReviewFigure(fig,string(outputFile),fig.Position(3),fig.Position(4));
+outputFile=exportManuscriptReviewFigure(fig,string(outputFile),fig.Position(3),fig.Position(4));
 end
 
 function drawArrow2D(ax,startPoint,endPoint,color,lineWidth,headLength,headWidth,lineStyle)

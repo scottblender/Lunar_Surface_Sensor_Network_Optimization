@@ -155,8 +155,9 @@ report = struct("pngFile",fullfile(outputDirectory,"geographic_design_domains.pn
     "displayedMasterIds",{sampleIds},"activeSites",sites, ...
     "elevationLimitsKm",elevationLimits);
 if manuscriptOnly
-    exportManuscriptReviewFigure(fig,report.epsFile,width,height);
-    report.pngFile=fullfile(outputDirectory,"review_png","geographic_design_domains.png");
+    report.epsFile=exportManuscriptReviewFigure(fig,report.epsFile,width,height);
+    [~,previewStem]=fileparts(report.epsFile);
+    report.pngFile=fullfile(outputDirectory,"review_png",previewStem+".png");
     report.pdfFile="";
 else
     exportManuscriptFigure(fig,report.epsFile,width,height);

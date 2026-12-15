@@ -12,7 +12,7 @@ if height(catalog)~=4
 end
 omega=2*pi/moon.siderealPeriodSeconds;
 scaleKm=1000;
-[fig,layout]=journalFigure(2,2,6.7,5.6);
+[fig,layout]=journalFigure(2,2,6.7,6.1);
 cleanup=onCleanup(@()close(fig));
 layout.TileSpacing="compact";
 layout.Padding="compact";
@@ -64,9 +64,12 @@ for k=1:height(catalog)
     ax.FontName="Arial";
     ax.FontSize=10.5;
     ax.TickDir="out";
+    ax.XAxis.Exponent=0;
+    ax.YAxis.Exponent=0;
+    ax.ZAxis.Exponent=0;
     ax.Box="off";
     title(ax,catalog.Name(k),Interpreter="none");
-    xlabel(ax,"x_R"); ylabel(ax,"y_R"); zlabel(ax,"z_R");
+    xlabel(ax,"x_R (10^{3} km)"); ylabel(ax,"y_R (10^{3} km)"); zlabel(ax,"z_R (10^{3} km)");
     if k==1
         key=legend(ax,[trace rear start globe],["Trajectory","Rear arc","Initial state","Moon"], ...
             Orientation="horizontal",Box="off");
@@ -74,6 +77,6 @@ for k=1:height(catalog)
     end
 end
 epsFile=fullfile(ctx.out,"operational_spacecraft_orbits.eps");
-exportJournalFigure(fig,epsFile);
+epsFile=exportJournalFigure(fig,epsFile);
 info=struct("catalog",catalog,"epsFile",epsFile);
 end

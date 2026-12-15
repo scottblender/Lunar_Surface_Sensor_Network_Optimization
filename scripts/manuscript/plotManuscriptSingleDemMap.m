@@ -11,6 +11,6 @@ xticks(ax,0:60:360); yticks(ax,-90:30:90); xtickangle(ax,0); journalAxes(ax);
 cb=colorbar(ax); cb.Layout.Tile="east"; cb.Label.String="Elevation (km)";
 cb.Ticks=-10:5:10; cb.FontName="Arial"; cb.FontSize=9; cb.Label.FontSize=9.5;
 outputFile=fullfile(ctx.out,stem+".eps");
-exportJournalFigure(fig,outputFile,true);
+outputFile=exportJournalFigure(fig,outputFile,true);
 plotInfo=struct(); plotInfo.(char(stem))=struct("figure",[],"outputFile",string(outputFile));
 end

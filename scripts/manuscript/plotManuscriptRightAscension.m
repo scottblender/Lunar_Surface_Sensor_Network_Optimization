@@ -97,15 +97,15 @@ text(axRa,angleLabel(1),angleLabel(2),"\alpha_k", ...
     "HorizontalAlignment","center");
 
 
-exportImageEps(axRa,rightAscensionFile,backgroundColor);
+rightAscensionFile=exportImageEps(axRa,rightAscensionFile,backgroundColor);
 file=string(rightAscensionFile); close(figRa);
 end
 
-function exportImageEps(ax,outputFile,backgroundColor)
+function outputFile=exportImageEps(ax,outputFile,backgroundColor)
 fig = ancestor(ax,"figure");
 fig.Color = backgroundColor;
 fig.Units = "inches";
-exportManuscriptReviewFigure(fig,string(outputFile),fig.Position(3),fig.Position(4));
+outputFile=exportManuscriptReviewFigure(fig,string(outputFile),fig.Position(3),fig.Position(4));
 end
 
 function drawArrow2D(ax,startPoint,endPoint,color,lineWidth,headLength,headWidth,lineStyle)

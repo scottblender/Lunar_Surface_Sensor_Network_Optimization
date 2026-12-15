@@ -94,7 +94,7 @@ text(axMoon,angleLabel(1),angleLabel(2),"\theta(t)", ...
     "HorizontalAlignment","center");
 
 
-exportManuscriptReviewFigure(figMoon,string(moonCenteredFile),exportWidthInches,exportHeightInches);
+moonCenteredFile=exportManuscriptReviewFigure(figMoon,string(moonCenteredFile),exportWidthInches,exportHeightInches);
 file=string(moonCenteredFile); close(figMoon);
 end
 

@@ -146,7 +146,7 @@ fig.PaperPosition = [0 0 figureWidth figureHeight];
 fig.PaperPositionMode = "manual";
 drawnow;
 setappdata(fig,"ManuscriptTypographyFinalized",true);
-exportManuscriptReviewFigure(fig,string(outputFile),figureWidth,figureHeight);
+outputFile=exportManuscriptReviewFigure(fig,string(outputFile),figureWidth,figureHeight);
 
 fprintf("Saved exclusion-constraint schematic:\n  %s\n",outputFile);
 files = string(outputFile); close(fig);
