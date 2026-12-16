@@ -18,17 +18,34 @@ for k=1:numel(domains)
 end
 [fig,L]=journalFigure(2,2,6.5,5.7); clean=onCleanup(@()close(fig));
 vars=["PositionRmseM","PositionThreeSigmaM","VelocityRmseMmS","VelocityThreeSigmaMmS"];
-ylabs=["Position RMSE (m)","Position 3\sigma (m)","Velocity RMSE (mm/s)","Velocity 3\sigma (mm/s)"];
+titles=["Position error","Position uncertainty","Velocity error","Velocity uncertainty"];
+ylabs=["RMSE (m)","3\sigma (m)","RMSE (mm/s)","3\sigma (mm/s)"];
 for j=1:4
-    ax=nexttile(L); hold(ax,"on"); h=gobjects(1,3);
+    ax=nexttile(L);
+    hold(ax,"on");
+    h=gobjects(1,3);
     for k=1:3
-        t=data(data.Domain==labels(k),:); y=t.(vars(j));
+        t=data(data.Domain==labels(k),:);
+        y=t.(vars(j));
         if any(~isfinite(y) | y<=0), error("journal:Performance","Invalid positive EKF metric."); end
-        h(k)=scatter(ax,t.ObservableEpochPercent,y,32,colors(k,:),markers(k),"filled",MarkerFaceAlpha=.75,MarkerEdgeColor="w",LineWidth=.4);
+        h(k)=scatter(ax,t.ObservableEpochPercent,y,54,colors(k,:),markers(k),"filled", ...
+            MarkerEdgeColor=[.20 .20 .20],LineWidth=.45);
     end
-    set(ax,"YScale","log"); vAll=log10(data.(vars(j))); d=max(.08*range(vAll),.03); ylim(ax,10.^[min(vAll)-d max(vAll)+d]); xlim(ax,[0 104]); xticks(ax,0:25:100); ylabel(ax,ylabs(j)); journalAxes(ax);
+    set(ax,"YScale","log");
+    logValues=log10(data.(vars(j)));
+    padding=max(.08*range(logValues),.03);
+    ylim(ax,10.^[min(logValues)-padding max(logValues)+padding]);
+    xlim(ax,[0 104]);
+    xticks(ax,0:25:100);
+    title(ax,titles(j));
+    ylabel(ax,ylabs(j));
+    journalAxes(ax);
+    ax.FontSize=13;
+    ax.YLabel.FontSize=14;
 end
-xlabel(L,"Observable epochs (%)"); lg=legend(h,labels,Orientation="horizontal",Box="off"); lg.Layout.Tile="north";
+xlabel(L,"Observable epochs (%)");
+lg=legend(h,labels,Orientation="horizontal",Box="off");
+lg.Layout.Tile="north";
 exportJournalFigure(fig,fullfile(ctx.out,"rso_geometry_performance.eps"));
 writetable(data,fullfile(ctx.out,"rso_geometry_performance.csv"));
 end
