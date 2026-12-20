@@ -16,6 +16,7 @@ c.database.prior.initialCovariance=eye(6);
 c.database.iod.calibration=struct("diagnostics",struct("numberOfSuccessfulSamples",500, ...
     "numberOfRequestedSamples",500),"outputStepSeconds",10,"desiredObservationCount",15);
 v=[-10 -100;-14 -130;-16 -140;-17.5 -143];
+c.studies=cell(4,2);
 for k=1:8
     c.studies{k}=struct("overallBestObjective",v(k),"bestObjectives",v(k)+(0:19)'/100);
 end

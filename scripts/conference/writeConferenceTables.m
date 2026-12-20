@@ -2,8 +2,9 @@ function blocks=writeConferenceTables(raw,comparison,out)
 % Full floats, one per file. The console and file use the same literal TeX.
 % Requires booktabs and tabularx. The AAS bibliography supplies Table 1 keys.
 blocks=strings(7,1);
-P=readtable(raw.plannedClpsFile,TextType="string");
+P=readtable(raw.plannedClpsFile,TextType="string",ReadVariableNames=true);
 rows=[P.MissionTaskOrder P.Provider P.SiteRegion P.LatitudeRange P.LongitudeRange];
+rows(ismissing(rows(:,2)),2)="--";
 rows(:,3)=replace(rows(:,3),"Schrodinger","Schr"+char(92)+char(34)+"odinger");
 for j=4:5
     rows(:,j)="$"+erase(erase(rows(:,j)," deg E")," deg")+"$";
@@ -15,8 +16,8 @@ blocks(1)=wrap("clpsLandingSites", ...
     ["Mission / order & Provider & Site or region & Latitude ($^\circ$) & Longitude ($^\circ$ E) \\"; ...
     "\midrule";texRows(rows)],"tabularx");
 
-a=readtable(raw.peaksFile,TextType="string");
-b=readtable(raw.cratersFile,TextType="string");
+a=readtable(raw.peaksFile,TextType="string",ReadVariableNames=true);
+b=readtable(raw.cratersFile,TextType="string",ReadVariableNames=true);
 blocks(2)=wrap("synthetic_dem_features", ...
     "Lunar peaks and large depressions in the synthetic DEM. Distances and elevations are in km, angles in degrees.", ...
     "lrrrrrr",["Peak & Diam. & Lat. & Lon. & Max. & Mean & Min. \\"; ...
@@ -24,14 +25,14 @@ blocks(2)=wrap("synthetic_dem_features", ...
     "Depression & Diam. & Lat. & Lon. & Center & Rim mean & Depth \\"; ...
     "\midrule";features(b)],"tabular");
 
-e=readtable(raw.exclusionFile,TextType="string");
+e=readtable(raw.exclusionFile,TextType="string",ReadVariableNames=true);
 rows=[e.Body, "$\mathbf{r}_{\mathrm{"+e.Body+"}}$", ...
     compose("%.9g",e.RadiusKm),erase(e.MinimumSeparation," deg")];
 blocks(3)=wrap("celestial_exclusion_parameters","Celestial-body exclusion parameters.", ...
     "lcrr",["Body & MCI position & Radius (km) & Minimum separation ($^\circ$) \\"; ...
     "\midrule";texRows(rows)],"tabular");
 
-iod=readtable(raw.iodSummaryFile,TextType="string");
+iod=readtable(raw.iodSummaryFile,TextType="string",ReadVariableNames=true);
 v=iod.ValueMethod;
 v=replace(v,["%","->","hp=","nu0=","P0","w_j","RAAN=","omega="], ...
     ["\%","$\rightarrow$","$h_p=$","$\nu_0=$","$\mathbf{P}_0$","$w_j$","$\Omega=$","$\omega=$"]);
@@ -39,7 +40,7 @@ blocks(4)=wrap("iod_prior_weighting","IOD calibration, fixed initial covariance,
     ">{\raggedright\arraybackslash}p{1.55in}X", ...
     ["Quantity & Value or method \\";"\midrule";texRows([iod.Quantity,v])],"tabularx");
 
-a=readtable(raw.gaParametersFile,TextType="string");
+a=readtable(raw.gaParametersFile,TextType="string",ReadVariableNames=true);
 rows=[string(a.Parameter1) string(a.Value1) string(a.Parameter2) string(a.Value2)];
 rows=replace(rows,"N_s","$N_s$");
 blocks(5)=wrap("optimization_parameters","Southern-hemisphere GA parameters. The restricted search uses 6,000 evaluations per run.", ...

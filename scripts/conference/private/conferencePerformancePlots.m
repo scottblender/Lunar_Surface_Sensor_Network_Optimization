@@ -13,7 +13,7 @@ for j=1:2
     title(ax,labels(j)); xlabel(ax,"Function evaluations");
     xticks(ax,0:4000:12000); xlim(ax,[0 12000]); xtickangle(ax,0); journalAxes(ax);
     if j==1
-        lg=legend(ax,h,compose("N_s = %d",n),Orientation="horizontal",Box="off",FontSize=10);
+        lg=legend(ax,h,compose("N_s = %d",n(:)),Orientation="horizontal",Box="off",FontSize=10);
         lg.Layout.Tile="north";
     end
 end

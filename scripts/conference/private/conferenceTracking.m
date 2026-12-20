@@ -5,7 +5,7 @@ allIds=unique(vertcat(indices{:}));
 op=buildOperationalDatabase(south.database,allIds,dem);
 for kind=1:2
     if kind==1
-        db=south.database; names=compose("%02d",1:20); id="12"; field="design";
+        db=south.database; names=compose("%02d",(1:20).'); id="12"; field="design";
     else
         db=op; names=string(op.rso.catalog.Name(:)); id="17"; field="operational";
     end
