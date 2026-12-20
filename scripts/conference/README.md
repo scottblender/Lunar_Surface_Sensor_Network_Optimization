@@ -60,4 +60,4 @@ report = runConferenceFiguresAndTables("results/aas_review", ...
 
 Use the AAS-prefixed files at their full bounding boxes without legacy trim settings. The runner borrows the journal style and geometric plotting functions, but reads no journal optimizer results. The GA summary reports minimized costs. Table 7 evaluates both scores on the information winner, whereas AAS16 plots the best score for each separate objective. Only use outputs from a completed call. Rerunning replaces same-named files and leaves unrelated files alone.
 
-Run `setupProject; assertSuccess(runtests('tests/conference'))` for the synthetic export and database recovery tests without local campaign files.
+Run `setupProject; assertSuccess(runtests('tests/conference'))` for the synthetic export and database recovery tests without local campaign files. The full reconstruction test calibrates the prior twice and may take several minutes. The standard smoke suite runs the quick archive, coordinate, table and export checks.
