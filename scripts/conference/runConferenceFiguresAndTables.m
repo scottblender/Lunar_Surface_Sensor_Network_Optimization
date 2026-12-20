@@ -2,7 +2,7 @@ function report = runConferenceFiguresAndTables(out,opts)
 %RUNCONFERENCEFIGURESANDTABLES Rebuild the southern-hemisphere AAS paper.
 % setupProject; report = runConferenceFiguresAndTables;
 % runConferenceFiguresAndTables("results/aas",TablesOnly=true)
-% No GA or Monte Carlo study is launched. Only post-selection EKFs are evaluated.
+% No GA or Monte Carlo study is launched. Missing database data are reconstructed only for the selected sites.
 arguments
     out (1,1) string = ""
     opts.ResultsDirectory (1,1) string = ""
@@ -17,8 +17,8 @@ root = string(fileparts(fileparts(fileparts(mfilename("fullpath")))));
 oldPath = path; vis = get(groot,"DefaultFigureVisible"); oldRng = rng;
 restore = onCleanup(@()restoreState(oldPath,vis,oldRng));
 addpath(fullfile(root,"src"),fullfile(root,"scripts","shared"), ...
-    fullfile(root,"scripts","manuscript"));
-% Only these campaign readers and numerical postprocessors are needed.
+    fullfile(root,"scripts","manuscript"),fullfile(root,"scripts","database"));
+% Keep the original numerical postprocessors available.
 for d = ["shared","manuscript","domain_comparison"]
     addpath(fullfile(root,"archive","scripts",d),"-end");
 end
@@ -26,12 +26,12 @@ set(groot,"DefaultFigureVisible","off");
 if out=="", out=fullfile(root,"results","conference_review"); end
 r=opts.ResultsDirectory;
 if r=="", r=fullfile(root,"results"); end
-db=opts.DatabaseFile;
-if db=="", db=fullfile(r,"optimization_database.mat"); end
+[south,polar]=findConferenceStudies(r,opts.RestrictedResultsDirectory);
 syn=opts.SyntheticDem; fullDem=opts.FullDem;
 if syn=="", syn=fullfile(root,"data","Synthetic_Lunar_DEM.mat"); end
 if fullDem=="", fullDem=fullfile(root,"data","Full_Resolution_DEM.mat"); end
-needed=[db syn];
+needed=syn;
+if opts.DatabaseFile~="", needed(end+1)=opts.DatabaseFile; end
 if ~opts.TablesOnly, needed(end+1)=fullDem; end
 if ~all(isfile(needed))
     error("AAS:MissingInput","Missing conference input(s): %s",strjoin(needed(~isfile(needed)),", "));
@@ -39,18 +39,12 @@ end
 % Keep legacy CSVs, cache files and intermediate figures out of the export.
 stage=string(tempname); mkdir(stage);
 removeStage=onCleanup(@()rmdir(stage,"s"));
-cfg=struct("resultsDirectory",r,"databaseFile",db,"outputDirectory",stage, ...
-    "campaignDates",["20260918","20260919"],"restrictedCampaignDate","20260915", ...
-    "restrictedResultsDirectory",opts.RestrictedResultsDirectory, ...
-    "requireDatabaseMatch",true,"demFile",syn,"syntheticDemFile",syn, ...
+cfg=struct("resultsDirectory",r,"outputDirectory",stage, ...
+    "demFile",syn,"syntheticDemFile",syn, ...
     "comparisonObjective","information","comparisonNetworkSize",10, ...
     "measurementNoiseSeed",5000);
-south=loadProductionCampaign(cfg); south.projectRoot=root;
-polar=loadRestrictedCampaign(south,cfg); polar.projectRoot=root;
-assert(south.database.meta.numberOfObjects==20 && ...
-    numel(south.database.tracking.times)==432 && ...
-    all(abs(diff(south.database.tracking.times(:))-600)<1e-6), ...
-    "AAS:Epochs","Expected 20 design RSOs and 432 ten-minute epochs.");
+south.projectRoot=root; polar.projectRoot=root;
+south.outputDirectory=stage; polar.outputDirectory=stage;
 for k=1:8
     checkCase(south.studies{k},0,84794);
     checkCase(polar.studies{k},-75,3110);
@@ -63,6 +57,10 @@ if ~opts.TablesOnly
     mc=conferenceMonteCarlo(r,opts.MonteCarloFile,south);
     report.monteCarloFile=mc.file;
 end
+[south.database,south.trackingIndices,report.databaseSource]= ...
+    conferenceDatabase(south,polar,opts.DatabaseFile,syn,stage);
+polar.database=south.database;
+fprintf("Verified AAS physical model: %s\n",report.databaseSource);
 raw=buildManuscriptTables(south,cfg);
 comparison=conferenceComparison(south,polar,cfg);
 report.networks=raw.networkSummary;

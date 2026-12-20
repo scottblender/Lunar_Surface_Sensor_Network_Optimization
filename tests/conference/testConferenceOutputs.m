@@ -42,3 +42,80 @@ verifyTrue(t,isfile(fullfile(out,"AAS10.eps")));
 im=imread(fullfile(out,"review_png","AAS10.png"));
 verifyGreaterThan(t,std(double(im(:))),1);
 end
+
+function testArchivedSummariesWithoutDatabase(t)
+% Tiny flat DEM and invented polar sites. Preserve distinct index spaces.
+r=string(tempname); mkdir(r); t.addTeardown(@()rmdir(r,"s"));
+verifyError(t,@()findConferenceStudies(r),"AAS:MissingSummaries");
+xy=deg2rad([(-89:-79).' (0:30:300).']);
+writeCases(r,xy,[]);
+[s,p]=findConferenceStudies(r);
+verifySize(t,s.studies,[4 2]); verifySize(t,p.studies,[4 2]);
+verifyEqual(t,conferenceWinningSites(s,p),xy);
+p.studies{1}.runStates{1}.bestSensorLongitudesRad(1)=2;
+verifyError(t,@()conferenceWinningSites(s,p),"AAS:SiteConflict");
+verifyError(t,@()runConferenceFiguresAndTables(ResultsDirectory=r, ...
+    TablesOnly=true,DatabaseFile=fullfile(r,"absent.mat")),"AAS:MissingInput");
+end
+
+function testSelectedSiteReconstruction(t)
+% Calculate reference scores directly on a small independent grid and then
+% run the entire tables workflow from archived coordinates alone.
+r=string(tempname); mkdir(r); t.addTeardown(@()rmdir(r,"s"));
+old=rng; t.addTeardown(@()rng(old));
+file=fullfile(r,"synthetic.mat");
+DEM=griddedInterpolant({deg2rad((-90:90).'),deg2rad((0:360).')}, ...
+    zeros(181,361),"linear","nearest");
+save(file,"DEM","-v7.3");
+[dem,model]=digitalElevationModel.loadTriaxialLunarDem(file,1737.4,24,48);
+xy=deg2rad([(-89:-79).' (0:30:300).']);
+cfg=productionDatabaseConfiguration(file,model,r);
+cfg.outputFile=""; cfg.chunking.enabled=false;
+cfg.chunking.useParallel=false; cfg.chunking.jacobianStorage="full";
+cfg.study.objectiveModes=["information","coverage"];
+cfg.candidateFilter.enabled=false;
+cfg.candidates.customLatitudesRad=xy(:,1);
+cfg.candidates.customLongitudesRad=xy(:,2);
+db=optimization.buildOptimizationDatabase(dem,cfg);
+writeCases(r,xy,db);
+out=fullfile(r,"review");
+report=runConferenceFiguresAndTables(out,ResultsDirectory=r,SyntheticDem=file,TablesOnly=true);
+verifyTrue(t,startsWith(report.databaseSource,"Reconstructed"));
+verifyFalse(t,isfile(fullfile(r,"optimization_database.mat")));
+verifySize(t,report.tables,[7 1]);
+verifyTrue(t,isfile(fullfile(out,"Table07.tex")));
+verifyEqual(t,report.comparison{1,2:3},[84794 3110]);
+end
+
+function writeCases(root,xy,db)
+sizes=[3 5 7 10]; modes=["information","coverage"];
+dates=["20260918","20260915"]; counts=[84794 3110]; budgets=[12000 6000];
+for d=1:2
+    for n=sizes
+        ids=(1:n).'+d-1;
+        b.numberOfCandidates=counts(d);
+        b.bestSensorLatitudesRad=xy(ids,1);
+        b.bestSensorLongitudesRad=xy(ids,2);
+        if ~isempty(db)
+            [~,v]=optimization.networkObjective(ids,db,"information");
+            b.bestInformationScore=v.informationScore;
+            b.bestCoverageScore=v.coverageScore;
+        else
+            b.bestInformationScore=n; b.bestCoverageScore=2*n;
+        end
+        for mode=modes
+            s.config=struct("networkSize",n,"objectiveMode",mode,"optimizer","GA", ...
+                "functionEvaluationBudget",budgets(d),"populationSize",60,"baseSeed",1000);
+            s.overallBestSensorIndices=100*(1:n).';
+            s.overallBestRunIndex=1;
+            s.overallBestObjective=-b.bestInformationScore;
+            if mode=="coverage", s.overallBestObjective=-b.bestCoverageScore; end
+            s.bestObjectives=repmat(s.overallBestObjective,20,1);
+            s.runStates=repmat({b},20,1);
+            dirName=fullfile(root,"archive","optimization_runs",mode+"_"+n+"_"+dates(d)+"_010203");
+            mkdir(dirName); studyState=s; %#ok<NASGU>
+            save(fullfile(dirName,"study_summary.mat"),"studyState");
+        end
+    end
+end
+end

@@ -34,8 +34,7 @@ if strlength(config.monteCarloResultsFile) > 0
     return
 end
 
-files = dir(fullfile(config.resultsDirectory,"monte_carlo_robustness", ...
-    "**","monte_carlo_results.mat"));
+files = dir(fullfile(config.resultsDirectory,"**","monte_carlo_results.mat"));
 if isempty(files), return, end
 [~,order] = sort([files.datenum],"descend");
 files = files(order);
@@ -73,6 +72,6 @@ if tf && ~isempty(config.optimizationCampaignDates)
         return
     end
     sourceDates = string(studyState.config.optimizationCampaignDates(:));
-    tf = isequal(sort(sourceDates),sort(config.optimizationCampaignDates));
+    tf = isequal(sort(sourceDates),sort(config.optimizationCampaignDates(:)));
 end
 end

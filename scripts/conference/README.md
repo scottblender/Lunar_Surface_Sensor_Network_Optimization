@@ -21,16 +21,18 @@ This is the original GA campaign. The main workflow reads the 20 runs at each of
 
 Expected local inputs include
 
-- `results/optimization_database.mat` and the original `results/optimization_runs/**/study_summary.mat` with companion `run_001.mat` through `run_020.mat` and any database chunks. The saved production database path must match. 
-- A completed v7 uniform-database study in `results/monte_carlo_robustness/**/monte_carlo_results.mat`, with 1,000 draws per objective and size. The source dates and nominal costs are checked.
+- The 16 original `study_summary.mat` files in their timestamped study folders anywhere below `results`, including moved archives. Each summary already includes the 20 run states. Separate per-run files are unnecessary.
+- The original southern `optimization_database.mat` is optional. The runner checks the results root and archived siblings of `optimization_runs`. If unavailable or incompatible, it builds only the winning sites in memory from the original synthetic DEM and production physics, including the fixed 500-sample IOD calibration. It checks the recomputed cost, information and coverage against all 16 stored winners before export. It never writes a replacement database. An explicit `DatabaseFile` must be valid.
+- A completed v7 uniform-database study saved as `monte_carlo_results.mat` anywhere under `results`, with 1,000 draws per objective and size. The source dates and nominal costs are checked.
 - `data/Synthetic_Lunar_DEM.mat` for the study and `data/Full_Resolution_DEM.mat` for the reference maps.
 
-If inputs are elsewhere, use the original database location and override the paths as needed.
+To check for the two sets of eight summaries without building anything, run `[south,polar] = findConferenceStudies("results");`. If a study is absent, point the directory options at the original archive. The journal campaign has different domains, targets or priors and cannot supply missing GA summaries. The selected sources are recorded in `report.southernStudies`, `report.polarStudies` and `report.databaseSource`.
+
+If inputs are elsewhere, override only the paths needed. Omit DatabaseFile for automatic recovery.
 
 ```matlab
 report = runConferenceFiguresAndTables("results/aas_review", ...
     ResultsDirectory="D:/work/results", ...
-    DatabaseFile="D:/work/results/optimization_database.mat", ...
     RestrictedResultsDirectory="D:/work/results", ...
     MonteCarloFile="D:/work/results/monte_carlo_robustness/case/monte_carlo_results.mat", ...
     SyntheticDem="D:/work/data/Synthetic_Lunar_DEM.mat", ...
@@ -58,4 +60,4 @@ report = runConferenceFiguresAndTables("results/aas_review", ...
 
 Use the AAS-prefixed files at their full bounding boxes without legacy trim settings. The runner borrows the journal style and geometric plotting functions, but reads no journal optimizer results. The GA summary reports minimized costs. Table 7 evaluates both scores on the information winner, whereas AAS16 plots the best score for each separate objective. Only use outputs from a completed call. Rerunning replaces same-named files and leaves unrelated files alone.
 
-Run `setupProject; assertSuccess(runtests('tests/conference'))` for the synthetic export test without local campaign files.
+Run `setupProject; assertSuccess(runtests('tests/conference'))` for the synthetic export and database recovery tests without local campaign files.

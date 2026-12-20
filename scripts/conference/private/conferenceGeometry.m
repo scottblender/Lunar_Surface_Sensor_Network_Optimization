@@ -24,7 +24,13 @@ xticks(ax,0:60:360); yticks(ax,-90:15:0); journalAxes(ax);
 cb=colorbar(ax); cb.Label.String="Elevation (km)"; cb.FontSize=10;
 aasExport(fig,out,"01",true);
 
-ctx.out=stage; ctx.study.config.masterDatabaseFile=south.databaseFile;
+% The orbit plot reads only the truth histories, epochs and lunar constants.
+% Stage these fields even when the original database has been removed.
+ctx.out=stage; ctx.study.config.masterDatabaseFile=fullfile(stage,"aas_orbits.mat");
+database.truth=south.database.truth;
+database.tracking.times=south.database.tracking.times;
+database.config.moon=south.database.config.moon;
+save(ctx.study.config.masterDatabaseFile,"database");
 plotManuscriptMoonCenteredFrame(stage); plotManuscriptSensorCenteredFrame(stage);
 plotManuscriptRightAscension(stage); plotManuscriptDeclination(stage);
 plotManuscriptRsoPopulation(ctx);

@@ -1,6 +1,6 @@
 function results=conferenceTracking(south,dem,cfg,out)
 % Reuse the exact selected AAS networks. Never search the journal result tree.
-indices=cellfun(@(s)double(s.overallBestSensorIndices(:)),south.studies,UniformOutput=false);
+indices=south.trackingIndices;
 allIds=unique(vertcat(indices{:}));
 op=buildOperationalDatabase(south.database,allIds,dem);
 for kind=1:2
