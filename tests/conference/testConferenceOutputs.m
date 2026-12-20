@@ -66,3 +66,35 @@ verifyError(t,@()conferenceWinningSites(s,p),"AAS:SiteConflict");
 verifyError(t,@()runConferenceFiguresAndTables(ResultsDirectory=r, ...
     TablesOnly=true,DatabaseFile=fullfile(r,"absent.mat")),"AAS:MissingInput");
 end
+
+function testTransferredPolarWinners(t)
+% Deliberately different saved and reevaluated metrics. The original
+% records must remain intact, including when the model scores differ.
+r=string(tempname); mkdir(r); t.addTeardown(@()rmdir(r,"s"));
+[lat,lon]=digitalElevationModel.buildCandidateSensorGrid(deg2rad([-90 -75]),[0 2*pi],15,1737.4);
+ix=[1;(100:100:1000).']; xy=[lat(ix) lon(ix)];
+writeConferenceCases(r,xy,[]);
+[~,p]=findConferenceStudies(r);
+db.meta=struct("numberOfCandidates",11,"numberOfObjects",2);
+db.objective=struct("infeasiblePenalty",1e12,"supportedModes",["information","coverage"]);
+db.candidates=struct("latitudesRad",xy(:,1),"longitudesRad",xy(:,2));
+db.config=struct(); db.tracking.times=[600;1200];
+db.tracking.stateTransitionHistories=repmat(eye(6),1,1,2,2);
+db.tracking.processNoiseHistories=zeros(6,6,2,2);
+db.tracking.measurementJacobianHistories=zeros(2,3,11,2,2);
+db.visibility.filteredAvailability=true(11,2,2);
+db.prior.initialCovariances=repmat(eye(6),1,1,2);
+db.measurement.covariance=eye(2);
+db.estimation.stateScales=ones(6,1); db.estimation.objectWeights=ones(2,1);
+scores=conferencePolarScores(p,db,struct());
+verifyTrue(t,all(scores.Changed));
+verifyEqual(t,scores.SavedCoverage(1),6);
+verifyEqual(t,scores.CommonCoverage,2*ones(8,1));
+verifyEqual(t,scores.DeltaCoverage(1),-4);
+verifyEqual(t,scores.CommonCost(5:8),-2*ones(4,1));
+verifyEqual(t,p.studies{1}.overallBestObjective,-3);
+p.studies{1}.overallBestObjective=-4;
+verifyError(t,@()conferencePolarScores(p,db,struct()),"AAS:PolarArchive");
+p.studies{1}.overallBestSensorIndices(1)=2;
+verifyError(t,@()conferencePolarScores(p,db,struct()),"AAS:PolarSites");
+end

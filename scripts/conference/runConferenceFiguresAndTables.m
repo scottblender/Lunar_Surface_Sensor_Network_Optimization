@@ -60,13 +60,22 @@ end
 [south.database,south.trackingIndices,report.databaseSource]= ...
     conferenceDatabase(south,polar,opts.DatabaseFile,syn,stage);
 polar.database=south.database;
-fprintf("Verified AAS physical model: %s\n",report.databaseSource);
+fprintf("Verified southern campaign: %s\n",report.databaseSource);
+polar.scores=conferencePolarScores(polar,south.database,cfg);
+report.polarScores=polar.scores;
+if any(polar.scores.Changed)
+    fprintf(2,["%d of %d polar networks differ from the archive on the southern model. "+ ...
+        "Figure 16 and Table 7 use reevaluated scores at the original sites.\n"], ...
+        nnz(polar.scores.Changed),height(polar.scores));
+    disp(polar.scores);
+end
 raw=buildManuscriptTables(south,cfg);
 comparison=conferenceComparison(south,polar,cfg);
 report.networks=raw.networkSummary;
 report.comparison=comparison;
 report.gains=conferenceGains(report.networks);
 if ~isfolder(out), mkdir(out); end
+writetable(report.polarScores,fullfile(out,"polar_score_comparison.csv"));
 report.tables=writeConferenceTables(raw,comparison,out);
 disp(report.gains);
 if opts.TablesOnly, return; end

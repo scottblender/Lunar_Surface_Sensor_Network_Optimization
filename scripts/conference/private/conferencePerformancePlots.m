@@ -108,12 +108,15 @@ for j=1:2
     ax=nexttile(L); hold(ax,"on");
     h1=plot(ax,n,cellfun(@(a)-a.overallBestObjective,s.studies(:,j)),"-o", ...
         Color=c(1,:),MarkerFaceColor=c(1,:),LineWidth=1.4);
-    h2=plot(ax,n,cellfun(@(a)-a.overallBestObjective,p.studies(:,j)),"--s", ...
+    modes=["information","coverage"];
+    polarRows=sortrows(p.scores(p.scores.Objective==modes(j),:),"Sensors");
+    assert(isequal(polarRows.Sensors,n(:)),"AAS:PolarPlot","Unexpected polar network sizes.");
+    h2=plot(ax,n,-polarRows.CommonCost,"--s", ...
         Color=c(2,:),MarkerFaceColor="w",LineWidth=1.4);
     xticks(ax,n); xlim(ax,[2.6 10.4]); xlabel(ax,"Number of sensors, N_s");
     title(ax,labels(j)); journalAxes(ax);
     if j==1
-        lg=legend(ax,[h1 h2],["Southern hemisphere","Restricted south-polar"], ...
+        lg=legend(ax,[h1 h2],["Southern hemisphere","Restricted south-polar (reevaluated)"], ...
             Orientation="horizontal",FontSize=10,Box="off"); lg.Layout.Tile="north";
     end
 end

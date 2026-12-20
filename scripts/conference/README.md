@@ -22,7 +22,7 @@ This is the original GA campaign. The main workflow reads the 20 runs at each of
 Expected local inputs include
 
 - The 16 original `study_summary.mat` files in their timestamped study folders anywhere below `results`, including moved archives. Each summary already includes the 20 run states. Separate per-run files are unnecessary. The September 15 production window runs from 11:52:08 through 15:48:19. The three-sensor coverage case at 12:19:33 may be under `results/archive/optimization_runs_archive_20260915` while the others are in `results/archive/optimization_runs_archive_20260918`. Leave both folders intact.
-- The original southern `optimization_database.mat` is optional. The runner checks the results root, `results/archive/optimization_database.mat` and siblings of the run folders. If unavailable, incompatible or larger than 4 GiB in memory, it builds only the winning sites in memory from the original synthetic DEM and production physics, including the fixed 500-sample IOD calibration. It checks the recomputed cost, information and coverage against all 16 stored winners before export. It never writes a replacement database. An explicit `DatabaseFile` must be valid.
+- The original southern `optimization_database.mat` is optional. The runner checks the results root, `results/archive/optimization_database.mat` and siblings of the run folders. If unavailable, incompatible or larger than 4 GiB in memory, it builds only the winning sites in memory from the original synthetic DEM and production physics, including the fixed 500-sample IOD calibration. All eight southern winners must reproduce their archived cost, information and coverage to within 1e-6. It never writes a replacement database. An explicit `DatabaseFile` must be valid.
 - A completed v7 uniform-database study saved as `monte_carlo_results.mat` anywhere under `results`, with 1,000 draws per objective and size. The source dates and nominal costs are checked.
 - `data/Synthetic_Lunar_DEM.mat` for the study and `data/Full_Resolution_DEM.mat` for the reference maps.
 
@@ -38,6 +38,12 @@ report = runConferenceFiguresAndTables("results/aas_review", ...
     SyntheticDem="D:/work/data/Synthetic_Lunar_DEM.mat", ...
     FullDem="D:/work/data/Full_Resolution_DEM.mat");
 ```
+
+### Comparing the two domains
+
+The eight September 15 polar winners retain their original coordinates and objective labels. The runner verifies their IDs on the original 3,110-site grid and checks saved costs against the corresponding scores. It then evaluates those fixed networks on the same physical model as the southern winners. Sites on the polar boundary are evaluated at their exact locations even when absent from the southern grid. This does not establish that the transferred networks would win a new optimization.
+
+`polar_score_comparison.csv` and `report.polarScores` show the archived and common-model scores, with differences computed as common minus archived. Review any flagged rows before quoting results. A difference alone cannot establish its cause. The archived studies remain unchanged.
 
 ### Figure order
 
@@ -56,8 +62,8 @@ report = runConferenceFiguresAndTables("results/aas_review", ...
 | AAS13 | Screening for information-driven ten-sensor networks |
 | AAS14 | Random-network benchmark at all four network sizes |
 | AAS15 | Ten-sensor locations with separate latitude ranges |
-| AAS16 | Best score for each objective and domain |
+| AAS16 | Scores of the GA-selected networks on the common model |
 
-Use the AAS-prefixed files at their full bounding boxes without legacy trim settings. The runner borrows the journal style and geometric plotting functions, but reads no journal optimizer results. The GA summary reports minimized costs. Table 7 evaluates both scores on the information winner, whereas AAS16 plots the best score for each separate objective. Only use outputs from a completed call. Rerunning replaces same-named files and leaves unrelated files alone.
+Use the AAS-prefixed files at their full bounding boxes without legacy trim settings. The runner borrows the journal style and geometric plotting functions, but reads no journal optimizer results. The GA summary reports minimized costs. Table 7 evaluates both scores on the information winner, whereas AAS16 plots the common-model score for each objective's original winner. Only use outputs from a completed call. Rerunning replaces same-named files and leaves unrelated files alone.
 
 Run `setupProject; assertSuccess(runtests('tests/conference'))` for the synthetic export and database recovery tests without local campaign files. The full reconstruction test calibrates the prior twice and may take several minutes. The standard smoke suite runs the quick archive, coordinate, table and export checks.

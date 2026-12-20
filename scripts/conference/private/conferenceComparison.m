@@ -11,10 +11,17 @@ for i=1:2
     for j=1:size(seen,2)
         gap=max(gap,max(diff(find([true;seen(:,j);true]))-1));
     end
-    assert(abs(mean(sum(seen,1))-b.bestCoverageScore)<1e-6, ...
-        "AAS:Coverage","Recomputed visibility differs from the saved network.");
-    values(:,i)=[b.numberOfCandidates;numel(lat);b.bestCoverageScore; ...
-        b.bestInformationScore;mean(val.rmsPositionErrorKm);gap*median(diff(db.tracking.times))/60];
+    coverage=b.bestCoverageScore; information=b.bestInformationScore;
+    if i==2
+        row=polar.scores.Objective=="information" & polar.scores.Sensors==10;
+        assert(nnz(row)==1,"AAS:PolarTable","Missing polar information winner.");
+        coverage=polar.scores.CommonCoverage(row);
+        information=polar.scores.CommonInformation(row);
+    end
+    assert(abs(mean(sum(seen,1))-coverage)<1e-6, ...
+        "AAS:Coverage","Visibility and coverage disagree on the common model.");
+    values(:,i)=[b.numberOfCandidates;numel(lat);coverage; ...
+        information;mean(val.rmsPositionErrorKm);gap*median(diff(db.tracking.times))/60];
 end
 T=table(["Candidate sites";"Sensors";"Coverage";"Information"; ...
     "Mean position RMSE (km)";"Longest gap (min)"],values(:,1),values(:,2), ...

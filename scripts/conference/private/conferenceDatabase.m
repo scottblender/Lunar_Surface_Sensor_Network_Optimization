@@ -52,7 +52,7 @@ db=optimization.buildOptimizationDatabase(dem,config);
 assert(db.meta.numberOfCandidates==size(xy,1),"AAS:SiteCount", ...
     "Selected-site reconstruction changed the requested site count.");
 indices=verifyNetworks(db,south,false);
-verifyNetworks(db,polar,false);
+% Polar winners are checked against their own grid in conferencePolarScores.
 source="Reconstructed from September winners and "+syn;
 end
 
