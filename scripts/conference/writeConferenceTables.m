@@ -40,8 +40,13 @@ blocks(4)=wrap("iod_prior_weighting","IOD calibration, fixed initial covariance,
     ">{\raggedright\arraybackslash}p{1.55in}X", ...
     ["Quantity & Value or method \\";"\midrule";texRows([iod.Quantity,v])],"tabularx");
 
-a=readtable(raw.gaParametersFile,TextType="string",ReadVariableNames=true);
-rows=[string(a.Parameter1) string(a.Value1) string(a.Parameter2) string(a.Value2)];
+% Value2 mixes integers, FE/run and seed ranges. Numeric inference drops
+% both text rows. Treat all four CSV fields as text before reading any data.
+opts=delimitedTextImportOptions("NumVariables",4);
+opts.DataLines=[2 Inf]; opts.Delimiter=",";
+opts.VariableTypes=["string","string","string","string"];
+a=readtable(raw.gaParametersFile,opts);
+rows=a{:,:};
 rows=replace(rows,"N_s","$N_s$");
 blocks(5)=wrap("optimization_parameters","Southern-hemisphere GA parameters. The restricted search uses 6,000 evaluations per run.", ...
     "llll",["Parameter & Value & Parameter & Value \\";"\midrule";texRows(rows)],"tabular");

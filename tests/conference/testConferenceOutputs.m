@@ -35,6 +35,7 @@ for k=1:7
     verifyFalse(t,contains(txt,"<missing>"));
 end
 verifyTrue(t,contains(B(4),"40\%"));
+verifyTrue(t,contains(B(5),"12000/run") && contains(B(5),"1000--1019"));
 verifyTrue(t,contains(B(6),"-17.5000"));
 plotConferenceGains(g,out);
 verifyTrue(t,isfile(fullfile(out,"AAS10.eps")));
