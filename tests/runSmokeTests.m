@@ -5,6 +5,7 @@ projectRoot = fileparts(fileparts(mfilename("fullpath")));
 addpath(projectRoot);
 setupProject;
 testFiles = [
+    "tests/conference/testConferenceOutputs.m"
     "tests/setup/testAnalysisUtilities.m"
     "tests/database/testClpsDemElevations.m"
     "tests/database/testGlobalDemElevations.m"

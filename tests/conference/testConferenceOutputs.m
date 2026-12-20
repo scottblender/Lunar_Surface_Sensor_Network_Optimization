@@ -1,0 +1,42 @@
+function tests=testConferenceOutputs
+tests=functiontests(localfunctions);
+end
+
+function testConferenceTablesAndGains(t)
+root=fileparts(fileparts(fileparts(mfilename("fullpath"))));
+old=path; t.addTeardown(@()path(old));
+addpath(fullfile(root,"archive","scripts","manuscript"),"-end");
+out=string(tempname); mkdir(out); t.addTeardown(@()rmdir(out,"s"));
+% Synthetic fixture only. No local study or journal results are required.
+c.outputDirectory=out;
+c.configuration=struct("networkSizes",[3 5 7 10],"objectiveModes",["information","coverage"], ...
+    "numberOfRuns",20,"populationSize",60,"functionEvaluationBudget",12000,"baseSeed",1000);
+c.database.meta.numberOfObjects=20;
+c.database.prior.initialCovariance=eye(6);
+c.database.iod.calibration=struct("diagnostics",struct("numberOfSuccessfulSamples",500, ...
+    "numberOfRequestedSamples",500),"outputStepSeconds",10,"desiredObservationCount",15);
+v=[-10 -100;-14 -130;-16 -140;-17.5 -143];
+for k=1:8
+    c.studies{k}=struct("overallBestObjective",v(k),"bestObjectives",v(k)+(0:19)'/100);
+end
+a=buildManuscriptTables(c,struct());
+g=conferenceGains(a.networkSummary);
+verifyEqual(t,g.InformationPerSensor,[2;1;.5]);
+verifyEqual(t,g.CoveragePerSensor,[15;5;1]);
+verifyError(t,@()conferenceGains(a.networkSummary(2:end,:)),"AAS:Sizes");
+cmp=table("Metric "+string((1:6).'),(1:6).',(7:12).',VariableNames=["Quantity","South","Polar"]);
+B=writeConferenceTables(a,cmp,out);
+verifySize(t,B,[7 1]);
+for k=1:7
+    txt=string(fileread(fullfile(out,compose("Table%02d.tex",k))));
+    verifyEqual(t,strtrim(txt),strtrim(B(k)));
+    verifyTrue(t,contains(txt,"\begin{table}") && contains(txt,"\end{table}"));
+    verifyFalse(t,contains(txt,"<missing>"));
+end
+verifyTrue(t,contains(B(4),"40\%"));
+verifyTrue(t,contains(B(6),"-17.5000"));
+plotConferenceGains(g,out);
+verifyTrue(t,isfile(fullfile(out,"AAS10.eps")));
+im=imread(fullfile(out,"review_png","AAS10.png"));
+verifyGreaterThan(t,std(double(im(:))),1);
+end
