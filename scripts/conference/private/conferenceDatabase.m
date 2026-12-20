@@ -7,17 +7,26 @@ if requested~=""
     return
 end
 folder=south.configuration.resultsDirectory;
-files=fullfile(folder,"optimization_database.mat");
+files=[fullfile(folder,"optimization_database.mat"), ...
+    fullfile(folder,"archive","optimization_database.mat")];
 % Also check the parent of optimization_runs in relocated archives.
 for summary=south.studySummaryFiles(:).'
     runFolder=fileparts(fileparts(summary));
     [parent,name]=fileparts(runFolder);
-    if name=="optimization_runs"
+    if name=="optimization_runs" || startsWith(name,"optimization_runs_archive_")
         files(end+1)=fullfile(parent,"optimization_database.mat"); %#ok<AGROW>
     end
 end
 for file=unique(files(isfile(files)),"stable")
+    % The original unchunked Jacobian array alone can exceed 32 GiB.
+    % Avoid materializing an entire monolithic archive for a few networks.
     try
+        info=whos("-file",file,"database");
+        if ~isempty(info) && info.bytes>4*1024^3
+            fprintf("Skipping large archive %s (%.1f GiB). Using the selected sites instead.\n", ...
+                file,info.bytes/1024^3);
+            continue
+        end
         [db,indices]=readOriginal(file,south);
         source=file;
         return

@@ -23,7 +23,15 @@ for d=1:2
             if mode=="coverage", s.overallBestObjective=-b.bestCoverageScore; end
             s.bestObjectives=repmat(s.overallBestObjective,20,1);
             s.runStates=repmat({b},20,1);
-            dirName=fullfile(root,"archive","optimization_runs",mode+"_"+n+"_"+dates(d)+"_010203");
+            archive="optimization_runs_archive_20260918"; stamp="210000";
+            if d==2
+                stamp="130000";
+                if n==3 && mode=="coverage"
+                    archive="optimization_runs_archive_20260915"; stamp="121933";
+                end
+            end
+            name="ga_"+mode+"_n"+n+"_"+dates(d)+"_"+stamp;
+            dirName=fullfile(root,"archive",archive,name);
             mkdir(dirName); studyState=s; %#ok<NASGU>
             save(fullfile(dirName,"study_summary.mat"),"studyState");
         end

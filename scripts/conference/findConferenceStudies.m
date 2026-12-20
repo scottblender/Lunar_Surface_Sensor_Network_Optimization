@@ -27,6 +27,13 @@ for i=1:numel(files)
     [~,name]=fileparts(files(i).folder);
     token=regexp(name,'_(\d{8})_\d{6}$','tokens','once');
     if isempty(token) || ~ismember(string(token{1}),dates), continue; end
+    % The production polar sweep starts with I3 at 11:52:08 and ends
+    % with C10 at 15:48:19. Earlier runs on the same date were trials.
+    % Use study timestamps, not archive directory dates or file mtimes.
+    if string(token{1})=="20260915"
+        clockTime=str2double(name(end-5:end));
+        if clockTime<115208 || clockTime>154819, continue; end
+    end
     file=string(fullfile(files(i).folder,files(i).name));
     a=load(file,"studyState");
     if ~isfield(a,"studyState"), continue; end

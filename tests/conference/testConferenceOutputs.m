@@ -49,7 +49,16 @@ r=string(tempname); mkdir(r); t.addTeardown(@()rmdir(r,"s"));
 verifyError(t,@()findConferenceStudies(r),"AAS:MissingSummaries");
 xy=deg2rad([(-89:-79).' (0:30:300).']);
 writeConferenceCases(r,xy,[]);
+% A conflicting trial has the same GA settings and a later copy time.
+folder=fullfile(r,"archive","optimization_runs_archive_20260915");
+source=fullfile(folder,"ga_coverage_n3_20260915_121933","study_summary.mat");
+trial=fullfile(folder,"ga_coverage_n3_20260915_010007"); mkdir(trial);
+a=load(source,"studyState"); studyState=a.studyState;
+studyState.bestObjectives(:)=-1; studyState.overallBestObjective=-1;
+save(fullfile(trial,"study_summary.mat"),"studyState");
 [s,p]=findConferenceStudies(r);
+verifyEqual(t,p.studySummaryFiles(1,2),source);
+verifyTrue(t,contains(s.studySummaryFiles(1,2),"optimization_runs_archive_20260918"));
 verifySize(t,s.studies,[4 2]); verifySize(t,p.studies,[4 2]);
 verifyEqual(t,conferenceWinningSites(s,p),xy);
 p.studies{1}.runStates{1}.bestSensorLongitudesRad(1)=2;
