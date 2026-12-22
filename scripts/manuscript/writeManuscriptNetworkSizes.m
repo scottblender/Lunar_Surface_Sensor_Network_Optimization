@@ -10,11 +10,11 @@ for k=1:numel(sizes)
         if height(rr)~=1, error("manuscript:Global","Missing global solver case."); end
         vals(j)=rr.objective;
     end
-    [~,j]=min(vals); winner=subset(subset.optimizer==solvers(j),:);
-    rows(k,:)=[string(count),fmt(vals(1),"%.5f"),fmt(vals(2),"%.5f"),fmt(vals(3),"%.5f"),fmt(100*winner.fractionRandomNoBetter,"%.1f")];
+    [~,j]=min(vals); bestCase=subset(subset.optimizer==solvers(j),:);
+    rows(k,:)=[string(count),fmt(vals(1),"%.5f"),fmt(vals(2),"%.5f"),fmt(vals(3),"%.5f"),fmt(100*bestCase.fractionRandomNoBetter,"%.1f")];
 end
 writeTabular(fullfile(out,"global_network_sizes_table.tex"),"rrrrr", ...
-    ["$N_s$","GA","PSO","ABCO","Random no better (\%)"],rows,"Best objective by solver; random comparison uses the winning solver.");
+    ["$N_s$","GA","PSO","ABCO","Random no better (\%)"],rows,"Best objective by solver; random comparison uses the solver with the lowest objective.");
 
 end
 

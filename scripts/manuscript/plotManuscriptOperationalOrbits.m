@@ -1,5 +1,5 @@
 function info=plotManuscriptOperationalOrbits(ctx)
-% One orbital period per representative spacecraft in the Moon-centered rotating frame.
+% One orbital period per representative spacecraft in the Moon-centered Moon-fixed (MCMF) frame.
 % The initial states and lunar constants match the operational tracking validation.
 reference=load(ctx.study.config.masterDatabaseFile,"database");
 database=reference.database;

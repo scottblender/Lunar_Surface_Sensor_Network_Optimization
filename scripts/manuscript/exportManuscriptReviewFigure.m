@@ -21,7 +21,19 @@ if stem~="geographic_design_domains"
 end
 stem=manuscriptFigureNames(stem);
 outputFile=fullfile(folder,stem+".eps");
-exportManuscriptFigure(fig,outputFile,widthInches,heightInches,false);
+if ismember(stem,["Fig7","Fig33"])
+    % These plots contain only line/box graphics. Export vector tick text
+    % on the full canvas, avoiding the OpenGL EPS glyph-clipping issue.
+    fig.PaperUnits="inches";
+    fig.PaperSize=[widthInches heightInches];
+    fig.PaperPosition=[0 0 widthInches heightInches];
+    fig.PaperPositionMode="manual";
+    fig.InvertHardcopy="off";
+    drawnow;
+    print(fig,char(outputFile),"-depsc","-painters","-loose");
+else
+    exportManuscriptFigure(fig,outputFile,widthInches,heightInches,false);
+end
 review=fullfile(folder,"review_png");
 if ~isfolder(review), mkdir(review); end
 print(fig,char(fullfile(review,stem+".png")),"-dpng","-r180");

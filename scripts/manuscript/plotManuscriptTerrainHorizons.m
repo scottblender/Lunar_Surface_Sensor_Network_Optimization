@@ -1,5 +1,5 @@
 function plotManuscriptTerrainHorizons(ctx)
-% Compare horizons on identical physical sites of the full LOLA discrete PSO winner.
+% Compare horizons on identical physical sites of the full LOLA discrete PSO best network.
 out=ctx.out;
 selected=readtable(fullfile(ctx.options.FullStudy,"global_n3_pso","selected_network.csv"));
 lat=deg2rad(selected.LatitudeDeg); lon=mod(deg2rad(selected.LongitudeDeg),2*pi);

@@ -1,7 +1,7 @@
 function file=plotManuscriptCpuGpu(ctx)
 paired=readtable(fullfile(ctx.options.SearchDirectory,"cpu_gpu_runs.csv"));
 checkpoints=readtable(fullfile(ctx.options.SearchDirectory,"cpu_gpu_checkpoints.csv")); out=ctx.out;
-[fig,layout,cleanup]=paperLayout(1,2,3.4); %#ok<ASGLU>
+[fig,layout,cleanup]=paperLayout(1,2,3.8); %#ok<ASGLU>
 style=publicationPlotStyle();
 ax=nexttile(layout);
 group=[ones(height(paired),1);2*ones(height(paired),1)];
@@ -13,8 +13,9 @@ hold(ax,"on");
 plot(ax,checkpoints.RecordedFE,checkpoints.MeanCPUObjective,"-","Color",style.blueColor,"LineWidth",1.4);
 plot(ax,checkpoints.RecordedFE,checkpoints.MeanGPUObjective,"--","Color",style.orangeColor,"LineWidth",1.4);
 xlabel(ax,"Recorded FE"); ylabel(ax,"Mean best objective");
+xticks(ax,0:2000:6000); xlim(ax,[0 6300]); xtickangle(ax,0);
 legend(ax,["CPU","GPU"],"Location","best","Box","off"); stylePanel(ax);
-file=exportPaper(fig,out,"cpu_gpu_comparison",3.4);
+file=exportPaper(fig,out,"cpu_gpu_comparison",3.8);
 end
 
 

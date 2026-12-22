@@ -1,5 +1,5 @@
 function detailed=evaluateManuscriptOperationalNetworks(ctx)
-% Evaluate the objective-winning full-LOLA networks on the repository's four
+% Evaluate the objective-minimizing full-LOLA networks on the repository's four
 % representative spacecraft orbits; fixed noise policy, no optimization.
 cache=fullfile(fileparts(ctx.options.FullStudy),"operational_spacecraft_full_lola");
 if ~isfolder(cache), mkdir(cache); end

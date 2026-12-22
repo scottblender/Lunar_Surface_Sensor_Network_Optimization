@@ -47,6 +47,8 @@ config.moon.theta0Rad = ...
     0;
 
 %% 20-object representative RSO population
+% A compact, deterministic design population limits database size and covariance-evaluation cost;
+% it is not a statistical sample of the operational spacecraft population.
 
 config.rso.selection = ...
     "generated";
@@ -112,6 +114,8 @@ config.candidateFilter.minimumFilteredEpochsTotal = ...
     1;
 
 %% Terrain screening
+% The 100-km local horizon search bounds the preprocessing cost. Elevated terrain
+% beyond this distance may still obstruct a line of sight.
 
 config.terrain.maximumRangeKm = ...
     100;
@@ -185,7 +189,9 @@ config.measurement.declinationSigmaRad = ...
     deg2rad(1/3600);
 
 %% Fixed-P0 angles-only IOD calibration
-% Calibrate one independent IOD prior and reuse its P0 for all networks and RSOs.
+% Use an adverse single-sensor acquisition geometry as a conservative reference.
+% Calibrate one independent IOD prior and reuse its P0 for all networks and RSOs
+% within each DEM study; this is not a proved upper bound across geometries.
 
 config.iod.referencePeriapsisAltitudeKm = ...
     50;
@@ -230,6 +236,8 @@ config.iod.monteCarloSeedBase = ...
     2000;
 
 %% EKF / covariance propagation
+% Small fixed tuning intensity for the matched two-body truth/filter model.
+% This value is not calibrated to unmodeled lunar perturbations or maneuvers.
 
 config.estimation.accelerationNoiseIntensity = ...
     1e-15;

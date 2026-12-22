@@ -1,5 +1,5 @@
 function writeManuscriptThreeDemScores(ctx)
-% Re-evaluate the winners of each original discrete domain on all 3 terrains.
+% Re-evaluate the best networks of each original discrete domain on all 3 terrains.
 % Use the common full-LOLA IOD prior and identical physical coordinates.
 a=load(ctx.study.config.masterDatabaseFile,"database"); db=a.database;
 paths=[ctx.options.SyntheticDem,ctx.options.UpscaledDem,ctx.options.FullDem];
@@ -10,11 +10,11 @@ data=table();
 for k=1:2
     for d=1:3
         t=summaries{k}; t=t(t.domain==domains(d) & t.networkSize==3,:);
-        [~,i]=min(t.objective); winner=t(i,:);
-        selected=readtable(fullfile(sources(k),winner.name,"selected_network.csv"));
+        [~,i]=min(t.objective); bestCase=t(i,:);
+        selected=readtable(fullfile(sources(k),bestCase.name,"selected_network.csv"));
         xy=deg2rad([selected.LatitudeDeg mod(selected.LongitudeDeg,360)]); z=reshape(xy.',1,[]);
         score=zeros(1,3); for j=1:3, score(j)=optimization.continuousInformationObjective(z,db,models{j}); end
-        data=[data;table(names(k),labels(d),winner.name,score(1),score(2),score(3), ...
+        data=[data;table(names(k),labels(d),bestCase.name,score(1),score(2),score(3), ...
             'VariableNames',{'SelectedUsing','Domain','Case','OriginalSyntheticJ','RevisedSyntheticJ','FullLolaJ'})];
     end
 end

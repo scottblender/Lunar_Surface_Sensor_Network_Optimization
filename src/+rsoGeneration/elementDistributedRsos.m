@@ -44,6 +44,8 @@ inclinationRad = inclinationLevels(inclinationPermutation);
 eccentricity = eccentricityLevels(eccentricityPermutation);
 
 %% Distribute the remaining orientation elements
+% RAAN and true anomaly use equally spaced angular levels; the latter is
+% permuted using a coprime stride. Argument of periapsis follows the golden angle.
 raanRad = 2*pi*sampleIndices/numberOfObjects;
 goldenAngle = pi*(3 - sqrt(5));
 argumentOfPeriapsisRad = mod(sampleIndices*goldenAngle,2*pi);

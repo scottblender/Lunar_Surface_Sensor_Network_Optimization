@@ -1,15 +1,15 @@
 function plotManuscriptDomainLocations(ctx)
-% Geographic domain winners, undistorted equirectangular maps, common scale.
+% Best networks by geographic domain, undistorted equirectangular maps, common scale.
 [dem,~]=digitalElevationModel.loadTriaxialLunarDem(ctx.options.FullDem);
-[lon,lat]=meshgrid(0:0.5:360,-90:0.5:90); z=dem(deg2rad(lat),mod(deg2rad(lon),2*pi));
+[lon,lat]=meshgrid(-180:0.5:180,-90:0.5:90); z=dem(deg2rad(lat),mod(deg2rad(lon),2*pi));
 [fig,L]=journalFigure(3,1,6.5,7.2); clean=onCleanup(@()close(fig));
 r=ctx.best(ctx.best.networkSize==3,:); labels=["Fixed CLPS","100-km CLPS","Global"]; c=journalColors();
 for k=1:3
-    ax=nexttile(L); imagesc(ax,[0 360],[-90 90],z,[-10 12]); axis(ax,"xy"); axis(ax,"image"); hold(ax,"on"); colormap(ax,gray);
+    ax=nexttile(L); imagesc(ax,[-180 180],[-90 90],z,[-10 12]); axis(ax,"xy"); axis(ax,"image"); hold(ax,"on"); colormap(ax,gray);
     t=readtable(fullfile(ctx.options.FullStudy,r.name(k),"selected_network.csv"));
-    a=scatter(ax,mod(ctx.anchors.LongitudeDeg,360),ctx.anchors.LatitudeDeg,24,"o",MarkerFaceColor="w",MarkerEdgeColor=[.15 .15 .15],LineWidth=.8);
-    b=scatter(ax,mod(t.LongitudeDeg,360),t.LatitudeDeg,34,c(2,:),"filled",MarkerEdgeColor="w",LineWidth=.6);
-    xticks(ax,0:60:360); yticks(ax,-90:45:90); xlim(ax,[0 360]); ylim(ax,[-90 90]); title(ax,labels(k)); journalAxes(ax);
+    a=scatter(ax,mod(ctx.anchors.LongitudeDeg+180,360)-180,ctx.anchors.LatitudeDeg,24,"o",MarkerFaceColor="w",MarkerEdgeColor=[.15 .15 .15],LineWidth=.8);
+    b=scatter(ax,mod(t.LongitudeDeg+180,360)-180,t.LatitudeDeg,34,c(2,:),"filled",MarkerEdgeColor="w",LineWidth=.6);
+    xticks(ax,-180:60:180); xtickangle(ax,0); yticks(ax,-90:30:90); xlim(ax,[-180 180]); ylim(ax,[-90 90]); title(ax,labels(k)); journalAxes(ax);
     if k<3, xticklabels(ax,[]); end
 end
 xlabel(L,"East longitude (deg)"); ylabel(L,"Latitude (deg)"); cb=colorbar(ax); cb.Layout.Tile="east"; cb.Label.String="Elevation (km)"; cb.FontSize=8;

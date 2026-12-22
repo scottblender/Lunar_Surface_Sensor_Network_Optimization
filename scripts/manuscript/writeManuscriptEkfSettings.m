@@ -13,7 +13,7 @@ lines=["\begin{table}[htbp]";
     "        IOD reference orbit & 50-km circular polar orbit with right ascension of the ascending node $37^\circ$ and initial argument of latitude $0^\circ$ \\";
     "        IOD reference sensor & $89.505332^\circ$S, $102.857143^\circ$E \\";
     "        IOD sampling & 10-s grid, 15 measurements, first 40\% of the three-day arc searched \\";
-    "        IOD realizations and prior & 500 noise realizations. Sample covariance of the refined states defines $\mathbf P_0$. \\";
+    "        IOD realizations and prior & 500 noise realizations. Sample covariance of converged refined states used as common $\mathbf P_0$. \\";
     "        RA and Dec noise & Independent zero-mean Gaussian errors with standard deviation 1 arcsec in each angle \\";
     "        Acceleration process-noise intensity & $q_a=10^{-15}~\mathrm{km}^2/\mathrm{s}^3$ \\";
     "        EKF evaluation grid & 600 s over 72 h, with 432 post-initial epochs \\";

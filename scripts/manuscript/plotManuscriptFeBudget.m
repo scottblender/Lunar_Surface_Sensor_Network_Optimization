@@ -1,15 +1,15 @@
 function file=plotManuscriptFeBudget(ctx)
 t=readtable(fullfile(ctx.options.SearchDirectory,"fe_budget_summary.csv")); out=ctx.out;
-[fig,layout,cleanup]=paperLayout(2,2,5.6); %#ok<ASGLU>
+[fig,layout,cleanup]=paperLayout(2,2,6.2); %#ok<ASGLU>
 labels=["Mean final objective","Mean runtime per run (s)","Mean distance IQR (km)","Marginal efficiency"];
 values=[t.MeanFinalObjective,t.MeanSolverSecondsPerRun,t.MeanIQRKm,t.Efficiency];
 for k=1:numel(labels)
     ax=nexttile(layout);
-    plotSeries(ax,t.RequestedFE/1000,values(:,k),"FE per run (thousands)",labels(k)); xticks(ax,[6 12 18 24 30]); xlim(ax,[5 31]); yl=ylim(ax); ylim(ax,yl+[-1 1]*.04*diff(yl));
+    plotSeries(ax,t.RequestedFE/1000,values(:,k),"FE per run (thousands)",labels(k)); xticks(ax,[6 12 18 24 30]); xlim(ax,[4.5 32]); xtickangle(ax,0); yl=ylim(ax); ylim(ax,yl+[-1 1]*.04*diff(yl));
     stylePanel(ax);
     if k==4, yline(ax,0,":"); end
 end
-file=exportPaper(fig,out,"fe_budget_comparison",5.6);
+file=exportPaper(fig,out,"fe_budget_comparison",6.2);
 end
 
 

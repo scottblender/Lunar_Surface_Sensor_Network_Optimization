@@ -1,5 +1,5 @@
 function plotManuscriptDesignTracking(ctx)
-% Saved EKF histories only; use objective-winning networks for all domains/sizes.
+% Saved EKF histories only; use objective-minimizing networks for all domains/sizes.
 cases=ctx.best; nr=height(cases); names=strings(1,nr); rms=[]; observable=[];
 for k=1:nr
     a=load(fullfile(ctx.options.FullStudy,cases.name(k),"ekf_validation.mat"),"validation"); v=a.validation;

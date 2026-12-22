@@ -6,7 +6,7 @@ domains=["clps_fixed","clps","global"]; labels=["Fixed CLPS","100-km CLPS","Glob
 colors=journalColors(); markers=["o","s","^"]; data=table();
 for k=1:numel(domains)
     r=cases(cases.domain==domains(k),:);
-    if height(r)~=1, error("journal:Domain","Missing unique three-sensor winner."); end
+    if height(r)~=1, error("journal:Domain","Missing unique three-sensor best network."); end
     a=load(fullfile(ctx.options.FullStudy,r.name,"ekf_validation.mat"),"validation"); v=a.validation;
     n=numel(v.rmsPositionErrorKm); epochs=numel(v.times);
     available=reshape(v.measurementAvailable,r.networkSize,epochs,n);

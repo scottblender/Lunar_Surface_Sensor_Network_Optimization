@@ -1,5 +1,5 @@
 function plotInfo=plotManuscriptRsoPopulation(ctx)
-% PLOTPOPULATION - Plot separated design RSO trajectories in MCRF.
+% PLOTPOPULATION - Plot separated design RSO trajectories in MCMF.
 
 style = publicationPlotStyle();
 a=load(ctx.study.config.masterDatabaseFile,"database"); database=a.database;
@@ -21,7 +21,7 @@ angularRateRadS = 2*pi/double(database.config.moon.siderealPeriodSeconds);
 % per object, rather than overlapping revolutions across the full campaign.
 moonMu = double(database.config.moon.muKm3S2);
 numberOfSamples = 501;
-positionsMcrfKm = zeros(3,numberOfSamples,numberOfObjects);
+positionsMcmfKm = zeros(3,numberOfSamples,numberOfObjects);
 periods = zeros(numberOfObjects,1);
 for objectIndex = 1:numberOfObjects
     initialState = statesMci(:,1,objectIndex);
@@ -36,12 +36,12 @@ for objectIndex = 1:numberOfObjects
     for sampleIndex = 1:numberOfSamples
         rotatingState = referenceFrames.moonRotating(states(sampleIndex,:).', ...
             times(1)+elapsedTimes(sampleIndex),theta0Rad,angularRateRadS,"fromInertial");
-        positionsMcrfKm(:,sampleIndex,objectIndex) = rotatingState(1:3);
+        positionsMcmfKm(:,sampleIndex,objectIndex) = rotatingState(1:3);
     end
 end
 
 scaleKm = 1e3;
-positions = positionsMcrfKm/scaleKm;
+positions = positionsMcmfKm/scaleKm;
 moonRadius = moonRadiusKm/scaleKm;
 
 numberOfColumns = min(4,numberOfObjects);
@@ -50,7 +50,7 @@ numberOfRows = ceil(numberOfObjects/numberOfColumns);
 outerMargin = 0.6;
 figureWidth = 2.9*numberOfColumns+2*outerMargin;
 figureHeight = 3.2*numberOfRows+2*outerMargin;
-fig = figure("Name","Design RSO family in MCRF", ...
+fig = figure("Name","Design RSO family in MCMF", ...
     "Color",style.backgroundColor,"Units","inches", ...
     "Position",[1 1 figureWidth figureHeight],"Renderer","opengl");
 % Fixed inner boxes preserve the trajectory area independently of tick extents.
@@ -150,10 +150,10 @@ plotInfo = struct();
 plotInfo.figure = [];
 plotInfo.outputFile = string(outputFile);
 plotInfo.numberOfObjects = numberOfObjects;
-plotInfo.frame = "MCRF";
+plotInfo.frame = "MCMF";
 plotInfo.periodHours = periods/3600;
 plotInfo.displayInterval = "one orbital period per RSO";
 plotInfo.layout = [numberOfRows numberOfColumns];
 
-fprintf("Design-RSO MCRF family subplot figure:\n  %s\n",outputFile); close(fig);
+fprintf("Design-RSO MCMF family subplot figure:\n  %s\n",outputFile); close(fig);
 end

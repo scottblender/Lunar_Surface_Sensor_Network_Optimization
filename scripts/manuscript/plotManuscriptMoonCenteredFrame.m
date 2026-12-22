@@ -29,9 +29,9 @@ sensorCenteredFile = fullfile(outputDirectory,"reference_frame_sensor_centered.e
 circleAngle = linspace(0,2*pi,500);
 theta = deg2rad(35);
 
-%% Moon-centered MCI / MR figure
+%% Moon-centered MCI / MCMF figure
 
-figMoon = figure("Name","Reference frames: MCI and MR", ...
+figMoon = figure("Name","Reference frames: MCI and MCMF", ...
     "Color",backgroundColor,"Units","inches", ...
     "Position",[1 1 exportWidthInches exportHeightInches],"Renderer","opengl");
 axMoon = axes(figMoon,"Position",[0.06 0.06 0.88 0.88]);

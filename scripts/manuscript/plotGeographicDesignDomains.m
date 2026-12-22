@@ -98,7 +98,8 @@ for panel = 1:3
         end
     end
     xlim(ax,[-180 180]); ylim(ax,[-90 90]);
-    xticks(ax,-180:60:180); yticks(ax,-90:30:90);
+    xticks(ax,-180:60:180); xticklabels(ax,string(-180:60:180));
+    xtickangle(ax,0); ax.XAxis.Exponent=0; yticks(ax,-90:30:90);
     xlabel(ax,"East longitude (deg)"); ylabel(ax,"Latitude (deg)");
     title(ax,titles(panel)); box(ax,"on"); grid(ax,"on");
     ax.Layer="top"; ax.GridColor=[0.35 0.35 0.35]; ax.GridAlpha=0.20;
@@ -107,8 +108,9 @@ cb = colorbar(axesHandles(3),"southoutside");
 cb.Layout.Tile = "south"; cb.Label.String="Elevation (km)";
 cb.Ticks = linspace(elevationLimits(1),elevationLimits(2),5);
 cb.TickLabels = compose("%.1f",cb.Ticks);
-setappdata(fig,"ManuscriptPlacementWidthInches",style.manuscriptWidthInches);
 setappdata(fig,"ManuscriptPlacementWidthInches",4.6);
+% Reduce the legacy map typography slightly to preserve space for longitude ticks.
+setappdata(fig,"ManuscriptTypographyScale",0.90);
 applyManuscriptTypography(fig,"geographic_design_domains.eps",width);
 drawnow;
 % Magnify one actual 100-km domain without changing the global map extent.
