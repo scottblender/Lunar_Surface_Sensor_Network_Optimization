@@ -7,8 +7,8 @@ r=ctx.best(ctx.best.networkSize==3,:); labels=["Fixed CLPS","100-km CLPS","Globa
 for k=1:3
     ax=nexttile(L); imagesc(ax,[-180 180],[-90 90],z,[-10 12]); axis(ax,"xy"); axis(ax,"image"); hold(ax,"on"); colormap(ax,gray);
     t=readtable(fullfile(ctx.options.FullStudy,r.name(k),"selected_network.csv"));
-    a=scatter(ax,mod(ctx.anchors.LongitudeDeg+180,360)-180,ctx.anchors.LatitudeDeg,24,"o",MarkerFaceColor="w",MarkerEdgeColor=[.15 .15 .15],LineWidth=.8);
-    b=scatter(ax,mod(t.LongitudeDeg+180,360)-180,t.LatitudeDeg,34,c(2,:),"filled",MarkerEdgeColor="w",LineWidth=.6);
+    a=scatter(ax,mod(ctx.anchors.LongitudeDeg+180,360)-180,ctx.anchors.LatitudeDeg,120,"o",MarkerFaceColor="w",MarkerEdgeColor=[.15 .15 .15],LineWidth=1.2,Clipping="off");
+    b=scatter(ax,mod(t.LongitudeDeg+180,360)-180,t.LatitudeDeg,50,c(2,:),"filled",MarkerEdgeColor=[.2 .2 .2],LineWidth=.8,Clipping="off");
     xticks(ax,-180:60:180); xtickangle(ax,0); yticks(ax,-90:30:90); xlim(ax,[-180 180]); ylim(ax,[-90 90]); title(ax,labels(k)); journalAxes(ax);
     if k<3, xticklabels(ax,[]); end
 end

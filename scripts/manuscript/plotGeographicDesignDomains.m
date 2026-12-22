@@ -82,8 +82,8 @@ for panel = 1:3
     for k = 1:heightTable(sites)
         color = style.sensorColor;
         if sites.Role(k)=="south_pole_option", color=style.blueColor; end
-        scatter3(ax,siteLon(k),siteLat(k),3,90,color,"p","filled", ...
-            "MarkerEdgeColor","white","LineWidth",0.8);
+        scatter3(ax,siteLon(k),siteLat(k),3,150,color,"p","filled", ...
+            "MarkerEdgeColor","white","LineWidth",1.15,"Clipping","off");
         if panel==1
             label = strrep(sites.SiteId(k),"BGM","BG-");
             if label=="IM3", label="IM-3"; end
@@ -114,11 +114,11 @@ setappdata(fig,"ManuscriptTypographyScale",0.90);
 applyManuscriptTypography(fig,"geographic_design_domains.eps",width);
 drawnow;
 % Magnify one actual 100-km domain without changing the global map extent.
-% Keep the inset labels clear of the BG-1 site marker to its left.
+% Place the inset in the unoccupied western part of the map; no anchor is covered.
 position = axesHandles(2).Position;
 % A single opaque panel reserves room for every tick, label, and title.
-insetBounds = [position(1)+0.66*position(3),position(2)+0.25*position(4), ...
-    0.33*position(3),0.73*position(4)];
+insetBounds = [position(1)+0.03*position(3),position(2)+0.25*position(4), ...
+    0.30*position(3),0.73*position(4)];
 insetBackdrop = axes(fig,"Units","normalized","Position",insetBounds);
 rectangle(insetBackdrop,"Position",[0 0 1 1],"FaceColor","white", ...
     "EdgeColor",[0.65 0.65 0.65],"LineWidth",0.5);
@@ -139,7 +139,7 @@ bearing = atan2(sin(delta).*cos(lat),cos(phi).*sin(lat)-sin(phi).*cos(lat).*cos(
 scatter(inset,distance.*sin(bearing),distance.*cos(bearing),8,style.blueColor,"filled");
 angle = linspace(0,2*pi,361);
 plot(inset,100*sin(angle),100*cos(angle),"Color",style.blueColor,"LineWidth",1);
-scatter(inset,0,0,55,style.sensorColor,"p","filled","MarkerEdgeColor","white");
+scatter(inset,0,0,100,style.sensorColor,"p","filled","MarkerEdgeColor","white");
 axis(inset,"equal"); xlim(inset,[-115 115]); ylim(inset,[-115 115]);
 xticks(inset,[-100 0 100]); yticks(inset,[-100 0 100]); xtickangle(inset,0); box(inset,"on");
 insetLabel = strrep(sites.SiteId(anchor),"IM3","IM-3");

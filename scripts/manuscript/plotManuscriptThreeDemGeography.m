@@ -22,9 +22,9 @@ limits=[min(cellfun(@(v)min(v,[],"all"),z)) max(cellfun(@(v)max(v,[],"all"),z))]
 [fig,layout]=journalFigure(3,1,6.5,8.8); clean=onCleanup(@()close(fig));
 for k=1:3
     ax=nexttile(layout); imagesc(ax,[-180 180],[-90 90],z{k},limits); axis(ax,"xy"); axis(ax,"image"); hold(ax,"on"); colormap(ax,turbo);
-    a=scatter(ax,mod(ctx.anchors.LongitudeDeg+180,360)-180,ctx.anchors.LatitudeDeg,55,"o",MarkerFaceColor="w",MarkerEdgeColor=[.15 .15 .15],LineWidth=1.0);
-    b=scatter(ax,networks{1}(:,2),networks{1}(:,1),64,"m","s",LineWidth=1.8);
-    h=scatter(ax,networks{2}(:,2),networks{2}(:,1),68,"k","+",LineWidth=1.8);
+    a=scatter(ax,mod(ctx.anchors.LongitudeDeg+180,360)-180,ctx.anchors.LatitudeDeg,180,"o",MarkerFaceColor="w",MarkerEdgeColor=[.15 .15 .15],LineWidth=1.3,Clipping="off");
+    b=scatter(ax,networks{1}(:,2),networks{1}(:,1),110,"m","s",LineWidth=2.0,Clipping="off");
+    h=scatter(ax,networks{2}(:,2),networks{2}(:,1),55,"k","+",LineWidth=2.0,Clipping="off");
     title(ax,names(k)); xticks(ax,-180:60:180); yticks(ax,-90:45:90); journalAxes(ax); xtickangle(ax,0); if k<3, xticklabels(ax,[]); ax.XTick=[]; end
 end
 cb=colorbar(ax); cb.Layout.Tile="east"; cb.Label.String="Elevation (km)";
