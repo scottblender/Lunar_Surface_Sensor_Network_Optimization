@@ -21,6 +21,10 @@ if stem~="geographic_design_domains"
 end
 stem=manuscriptFigureNames(stem);
 outputFile=fullfile(folder,stem+".eps");
+if stem=="Fig5"
+    exportJournalRasterEPS(fig,outputFile,fullfile(folder,"review_png",stem+".png"));
+    return
+end
 if ismember(stem,["Fig7","Fig33"])
     % These plots contain only line/box graphics. Export vector tick text
     % on the full canvas, avoiding the OpenGL EPS glyph-clipping issue.
@@ -38,3 +42,4 @@ review=fullfile(folder,"review_png");
 if ~isfolder(review), mkdir(review); end
 print(fig,char(fullfile(review,stem+".png")),"-dpng","-r180");
 end
+
