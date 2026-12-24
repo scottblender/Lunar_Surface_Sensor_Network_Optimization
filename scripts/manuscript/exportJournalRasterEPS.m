@@ -1,6 +1,7 @@
 function exportJournalRasterEPS(fig,epsFile,previewFile)
-% Render a terrain figure once and embed that raster in EPS. This prevents
-% individual OpenGL EPS tiles from dropping glyphs at their boundaries.
+% Keep regular-grid terrain as an image but export text and markers as
+% vector objects. Rendering the entire figure at 600 DPI before embedding
+% it in EPS still clipped glyphs in some MATLAB R2026a PNG exports.
 arguments
     fig (1,1) matlab.ui.Figure
     epsFile (1,1) string
@@ -10,26 +11,16 @@ folder=fileparts(epsFile);
 if strlength(folder)>0 && ~isfolder(folder), mkdir(folder); end
 folder=fileparts(previewFile);
 if strlength(folder)>0 && ~isfolder(folder), mkdir(folder); end
+oldUnits=fig.Units; fig.Units="inches";
+pos=fig.Position; fig.Units=oldUnits;
+fig.PaperUnits="inches";
+fig.PaperSize=pos(3:4);
+fig.PaperPosition=[0 0 pos(3:4)];
+fig.PaperPositionMode="manual"; fig.InvertHardcopy="off";
 drawnow;
-exportgraphics(fig,previewFile,"Resolution",600,"BackgroundColor","white");
-[rgb,map]=imread(previewFile);
-if ~isempty(map)
-    rgb=im2uint8(ind2rgb(rgb,map));
-elseif size(rgb,3)==1
-    rgb=repmat(rgb,1,1,3);
-end
-% Keep the intended physical width and the rendered artwork's aspect ratio.
-oldUnits=fig.Units; fig.Units="inches"; pos=fig.Position; fig.Units=oldUnits;
-w=pos(3); h=w*size(rgb,1)/size(rgb,2);
-rasterFig=figure("Visible","off","Color","white","Units","inches", ...
-    "Position",[1 1 w h],"PaperUnits","inches","PaperSize",[w h], ...
-    "PaperPosition",[0 0 w h],"PaperPositionMode","manual","InvertHardcopy","off");
-cleanup=onCleanup(@()close(rasterFig)); %#ok<NASGU>
-ax=axes(rasterFig,"Units","normalized","Position",[0 0 1 1]);
-image(ax,rgb);
-axis(ax,"off");
-ax.XLim=[0.5 size(rgb,2)+0.5]; ax.YLim=[0.5 size(rgb,1)+0.5];
-ax.YDir="reverse"; ax.Position=[0 0 1 1];
-drawnow;
-print(rasterFig,char(epsFile),"-depsc","-painters","-r600","-loose");
+% Only 2-D image/line/scatter graphics use this helper. The Painters EPS
+% renderer embeds the terrain image and writes the labels independently.
+print(fig,char(epsFile),"-depsc","-painters","-loose");
+% Use a moderate resolution for the review PNG to avoid high-DPI tiling.
+print(fig,char(previewFile),"-dpng","-painters","-r180");
 end
