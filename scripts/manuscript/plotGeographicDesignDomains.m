@@ -112,6 +112,11 @@ setappdata(fig,"ManuscriptPlacementWidthInches",4.6);
 % Reduce the legacy map typography slightly to preserve space for longitude ticks.
 setappdata(fig,"ManuscriptTypographyScale",0.90);
 applyManuscriptTypography(fig,"geographic_design_domains.eps",width);
+% Keep the corner longitude and latitude tick labels separated.
+for ax=reshape(axesHandles,1,[])
+    ax.XAxis.FontSize=12; ax.YAxis.FontSize=12;
+    ax.TickDir="out";
+end
 drawnow;
 % Magnify one actual 100-km domain without changing the global map extent.
 % Place the inset in the unoccupied western part of the map; no anchor is covered.
@@ -149,6 +154,8 @@ ylabel(inset,"North (km)");
 set(findall(inset,"-property","FontName"),"FontName",style.fontName);
 set(findall(inset,"-property","FontWeight"),"FontWeight","bold");
 set(findall(inset,"-property","FontSize"),"FontSize",12);
+inset.XAxis.FontSize=10; inset.YAxis.FontSize=10;
+inset.TickDir="out";
 setappdata(fig,"ManuscriptTypographyFinalized",true);
 report = struct("pngFile",fullfile(outputDirectory,"geographic_design_domains.png"), ...
     "pdfFile",fullfile(outputDirectory,"geographic_design_domains.pdf"), ...
@@ -162,8 +169,7 @@ if manuscriptOnly
     report.pngFile=fullfile(outputDirectory,"review_png",previewStem+".png");
     report.pdfFile="";
 else
-    exportManuscriptFigure(fig,report.epsFile,width,height);
-    exportgraphics(fig,report.pngFile,"Resolution",300);
+    exportJournalRasterEPS(fig,report.epsFile,report.pngFile);
     exportgraphics(fig,report.pdfFile,"ContentType","image","Resolution",300);
 end
 summary = table(domains.',counts,shown, ...
