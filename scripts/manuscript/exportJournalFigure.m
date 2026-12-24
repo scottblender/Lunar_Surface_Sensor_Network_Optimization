@@ -36,6 +36,10 @@ end
 drawnow;
 % Prevent text from being clipped by the page edge.
 set(fig,"InvertHardcopy","off");
+if stem=="Fig23"
+    exportJournalRasterEPS(fig,file,fullfile(folder,"review_png",stem+".png"));
+    return
+end
 if terrain
     print(fig,char(file),"-depsc","-opengl","-r600","-loose");
 
