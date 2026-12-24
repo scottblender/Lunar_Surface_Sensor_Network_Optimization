@@ -46,10 +46,12 @@ axesHandles = gobjects(3,1);
 for panel = 1:3
     ax = nexttile(layout); axesHandles(panel) = ax;
     hold(ax,"on");
-    surface(ax,terrainLon,terrainLat,zeros(size(elevation)),elevation, ...
-        "FaceColor","texturemap","EdgeColor","none");
+    % A regular longitude/latitude grid is a 2-D image. Keep this raster
+    % separate from vector plot objects so Painters can retain complete text.
+    imagesc(ax,terrainLon(1,:),terrainLat(:,1),elevation);
+    ax.YDir="normal"; ax.SortMethod="childorder";
     colormap(ax,repmat(linspace(0.30,0.96,256).',1,3));
-    clim(ax,elevationLimits); view(ax,2);
+    clim(ax,elevationLimits);
     current = views.(domains(panel));
     lat = rad2deg(current.candidates.latitudesRad(:));
     lon = wrapLongitude(rad2deg(current.candidates.longitudesRad(:)));
@@ -62,7 +64,7 @@ for panel = 1:3
         end
         sampleIds{panel} = current.meta.sharedSourceCandidateIds(ids);
         shown(panel) = numel(ids);
-        scatter3(ax,lon(ids),lat(ids),ones(numel(ids),1),3, ...
+        scatter(ax,lon(ids),lat(ids),3, ...
             style.blueColor,"filled","MarkerEdgeColor","none");
     else
         shown(panel) = counts(panel);
@@ -75,14 +77,14 @@ for panel = 1:3
             % Break longitude discontinuities instead of drawing across the map.
             jumps = [false abs(diff(boundaryLon))>180];
             boundaryLon(jumps) = NaN; boundaryLat(jumps) = NaN;
-            plot3(ax,boundaryLon,boundaryLat,2*ones(size(boundaryLon)), ...
+            plot(ax,boundaryLon,boundaryLat, ...
                 "Color",style.blueColor,"LineWidth",1.1);
         end
     end
     for k = 1:heightTable(sites)
         color = style.sensorColor;
         if sites.Role(k)=="south_pole_option", color=style.blueColor; end
-        scatter3(ax,siteLon(k),siteLat(k),3,150,color,"p","filled", ...
+        scatter(ax,siteLon(k),siteLat(k),150,color,"p","filled", ...
             "MarkerEdgeColor","white","LineWidth",1.15,"Clipping","off");
         if panel==1
             label = strrep(sites.SiteId(k),"BGM","BG-");
@@ -93,7 +95,7 @@ for panel = 1:3
             if siteLon(k)<-150, tx=-165; ty=siteLat(k)+10; end
             if siteLat(k)<-65, ty=siteLat(k)+12; end
             if siteLon(k)>100, tx=siteLon(k)-5; align="right"; end
-            text(ax,tx,ty,4,label,"HorizontalAlignment",align, ...
+            text(ax,tx,ty,label,"HorizontalAlignment",align, ...
                 "BackgroundColor","white","Margin",1,"Interpreter","none");
         end
     end
@@ -129,8 +131,8 @@ rectangle(insetBackdrop,"Position",[0 0 1 1],"FaceColor","white", ...
     "EdgeColor",[0.65 0.65 0.65],"LineWidth",0.5);
 xlim(insetBackdrop,[0 1]); ylim(insetBackdrop,[0 1]); axis(insetBackdrop,"off");
 inset = axes(fig,"Units","normalized","Position", ...
-    [insetBounds(1)+0.30*insetBounds(3),insetBounds(2)+0.26*insetBounds(4), ...
-    0.62*insetBounds(3),0.59*insetBounds(4)]);
+    [insetBounds(1)+0.34*insetBounds(3),insetBounds(2)+0.26*insetBounds(4), ...
+    0.58*insetBounds(3),0.59*insetBounds(4)]);
 hold(inset,"on");
 anchor = 1;
 membership = views.clps.config.domainComparison.anchorMembership(:,anchor);
