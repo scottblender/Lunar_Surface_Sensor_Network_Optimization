@@ -2,7 +2,8 @@ function plotManuscriptThreeDemGeography(ctx)
 % Compare the same locations, color scale and physical elevation datum.
 paths=[ctx.options.SyntheticDem,ctx.options.UpscaledDem,ctx.options.FullDem];
 names=["Original synthetic","Revised synthetic","Full LOLA"];
-[lon,lat]=meshgrid(-180:.5:180,-90:.5:90); z=cell(1,3);
+% Sample the displayed terrain at quarter-degree spacing for print.
+[lon,lat]=meshgrid(-180:.25:180,-90:.25:90); z=cell(1,3);
 for k=1:3
     [dem,~]=digitalElevationModel.loadTriaxialLunarDem(paths(k));
     z{k}=dem(deg2rad(lat),mod(deg2rad(lon),2*pi));

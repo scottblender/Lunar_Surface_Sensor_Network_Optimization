@@ -32,8 +32,8 @@ if ~isempty(anchors)
         115,"w","o","filled",MarkerEdgeColor=[.12 .12 .12],LineWidth=1.15,Clipping="off");
 end
 rad=(selected(:,1)+90)/90; if north, rad=(90-selected(:,1))/90; end
-markerSize=max(6,13-0.07*numel(rad)); edgeColor="w"; edgeWidth=.35;
-if ~isempty(anchors), markerSize=45; edgeColor=[.20 .04 .04]; edgeWidth=.75; end
+markerSize=max(22,32-0.08*numel(rad)); edgeColor="w"; edgeWidth=.5;
+if ~isempty(anchors), markerSize=58; edgeColor=[.20 .04 .04]; edgeWidth=.75; end
 scatter3(ax,rad.*sind(selected(:,2)),rad.*cosd(selected(:,2)),4*ones(size(rad)),markerSize,[.76 .12 .12],"filled",MarkerEdgeColor=edgeColor,LineWidth=edgeWidth,Clipping="off");
 for lon0=[0 90 180 270]
     align="center"; if lon0==90, align="left"; elseif lon0==270, align="right"; end

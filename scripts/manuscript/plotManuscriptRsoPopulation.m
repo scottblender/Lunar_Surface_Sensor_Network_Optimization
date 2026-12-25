@@ -123,13 +123,10 @@ for objectIndex = 1:numberOfObjects
     ax.ZAxis.Exponent = 0;
 
     if objectIndex == representativeObjectIndex
-        xlabel(ax,"x_R (10^{3} km)");
         ylabel(ax,"y_R (10^{3} km)");
         zlabel(ax,"z_R (10^{3} km)");
-        ax.XLabel.FontSize = 24;
         ax.YLabel.FontSize = 24;
         ax.ZLabel.FontSize = 24;
-        ax.XLabel.FontWeight = "bold";
         ax.YLabel.FontWeight = "bold";
         ax.ZLabel.FontWeight = "bold";
     else
@@ -140,6 +137,15 @@ for objectIndex = 1:numberOfObjects
 
     if ~isempty(ax.Toolbar), ax.Toolbar.Visible = "off"; end
 end
+
+% Anchor the x label to the figure so 3-D axis placement cannot push it
+% outside the left edge of the EPS canvas.
+annotation(fig,"textbox", ...
+    [outerMargin/figureWidth 0.022 cellWidth/figureWidth 0.027], ...
+    String="x_R (10^{3} km)",Interpreter="tex", ...
+    FontName=style.fontName,FontSize=24,FontWeight="bold", ...
+    HorizontalAlignment="center",VerticalAlignment="middle", ...
+    LineStyle="none",Margin=0);
 
 outputFile = fullfile(outputDirectory,"design_rso_family_mcrf_3d.eps");
 % Preserve the explicitly tuned RSO-family typography during EPS export.

@@ -37,7 +37,8 @@ drawnow;
 % Prevent text from being clipped by the page edge.
 set(fig,"InvertHardcopy","off");
 if stem=="Fig23"
-    exportJournalRasterEPS(fig,file,fullfile(folder,"review_png",stem+".png"));
+    % At 440 DPI the 7-by-8.8-inch canvas fits in a single OpenGL tile.
+    exportJournalRasterEPS(fig,file,fullfile(folder,"review_png",stem+".png"),440);
     return
 end
 if terrain
